@@ -39,6 +39,34 @@ public sealed class Ft260BehaviorTests
     }
 
     [TestMethod]
+    public void WriteUsesExactHidReportLengthAndSevenBitAddress()
+    {
+        var stream = new FakeHidStream();
+        using var driver = CreateDriver(stream);
+
+        driver.Write(0x60, [0x40, 0x80, 0x00]);
+
+        CollectionAssert.AreEqual(
+            new byte[] { 0xD0, 0x60, 0x06, 0x03, 0x40, 0x80, 0x00 },
+            stream.OutputReports.Single());
+    }
+
+    [TestMethod]
+    public void ReadUsesFiveByteHidRequestAndSevenBitAddress()
+    {
+        var stream = new FakeHidStream();
+        stream.InputReports.Enqueue([0xD0, 0x03, 0x80, 0x00, 0x00]);
+        using var driver = CreateDriver(stream);
+
+        byte[] result = driver.Read(0x60, 3);
+
+        CollectionAssert.AreEqual(new byte[] { 0x80, 0x00, 0x00 }, result);
+        CollectionAssert.AreEqual(
+            new byte[] { 0xC2, 0x60, 0x06, 0x03, 0x00 },
+            stream.OutputReports.Single());
+    }
+
+    [TestMethod]
     public void WriteReadIsAtomicAgainstConcurrentWrite()
     {
         using var firstWriteEntered = new ManualResetEventSlim();
@@ -125,6 +153,7 @@ sealed class FakeHidStream : HidStream
     public ConcurrentQueue<byte> Statuses { get; } = new();
     public ConcurrentQueue<byte[]> InputReports { get; } = new();
     public Action<byte[]>? WriteHandler { get; set; }
+    public List<byte[]> OutputReports { get; } = [];
     public int WriteCount { get; private set; }
     public int ResetCount { get; private set; }
 
@@ -177,6 +206,7 @@ sealed class FakeHidStream : HidStream
     {
         WriteCount++;
         byte[] report = buffer.AsSpan(offset, count).ToArray();
+        OutputReports.Add(report);
         WriteHandler?.Invoke(report);
     }
 }
