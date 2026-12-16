@@ -1,0 +1,63 @@
+namespace FT260;
+
+/// <summary>Selects one of the Bridge module's I2C mux branches.</summary>
+public enum Ft260I2cChannel : byte
+{
+    /// <summary>Selects I2C branch 0.</summary>
+    Channel0 = 0x01,
+
+    /// <summary>Selects I2C branch 1.</summary>
+    Channel1 = 0x02
+}
+
+/// <summary>
+/// Minimal 7-bit I2C transport used by sensor drivers. Implementations must keep each
+/// <see cref="WriteRead(byte, ReadOnlySpan{byte}, int)"/> operation atomic with respect to other transfers.
+/// Channel selection is atomic as a single operation, but callers sharing the transport must also
+/// coordinate selection and subsequent sensor transfers as one sequence.
+/// </summary>
+public interface IFt260I2c
+{
+    /// <summary>Selects a Bridge I2C mux branch. The selection remains active until changed or the mux is reset.</summary>
+    /// <param name="channel">The branch to select.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The channel is not supported.</exception>
+    /// <exception cref="IOException">The transport fails.</exception>
+    /// <exception cref="Ft260Exception">The FT260 reports an I2C error.</exception>
+    /// <exception cref="TimeoutException">The transfer times out.</exception>
+    void SelectChannel(Ft260I2cChannel channel);
+
+    /// <summary>Reads exactly <paramref name="length"/> bytes from a 7-bit I2C address.</summary>
+    /// <param name="address">The unshifted 7-bit target address (0x00-0x7F).</param>
+    /// <param name="length">The positive number of bytes to read.</param>
+    /// <returns>The bytes read, in device-defined order.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The address or length is invalid.</exception>
+    /// <exception cref="IOException">The transport fails.</exception>
+    /// <exception cref="Ft260Exception">The FT260 reports an I2C error.</exception>
+    /// <exception cref="TimeoutException">The transfer times out.</exception>
+    byte[] Read(byte address, int length);
+
+    /// <summary>Writes the supplied bytes to a 7-bit I2C address.</summary>
+    /// <param name="address">The unshifted 7-bit target address (0x00-0x7F).</param>
+    /// <param name="data">A non-empty payload.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The address is invalid.</exception>
+    /// <exception cref="ArgumentException">The payload is empty.</exception>
+    /// <exception cref="IOException">The transport fails.</exception>
+    /// <exception cref="Ft260Exception">The FT260 reports an I2C error.</exception>
+    /// <exception cref="TimeoutException">The transfer times out.</exception>
+    void Write(byte address, ReadOnlySpan<byte> data);
+
+    /// <summary>
+    /// Writes a non-empty prefix and reads a positive number of bytes using a repeated START,
+    /// without releasing the I2C bus between the write and read phases.
+    /// </summary>
+    /// <param name="address">The unshifted 7-bit target address (0x00-0x7F).</param>
+    /// <param name="writeData">The non-empty command or register selector.</param>
+    /// <param name="readLength">The positive number of bytes to read.</param>
+    /// <returns>The bytes read, in device-defined order.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The address or read length is invalid.</exception>
+    /// <exception cref="ArgumentException">The write payload is empty.</exception>
+    /// <exception cref="IOException">The transport fails.</exception>
+    /// <exception cref="Ft260Exception">The FT260 reports an I2C error.</exception>
+    /// <exception cref="TimeoutException">The transfer times out.</exception>
+    byte[] WriteRead(byte address, ReadOnlySpan<byte> writeData, int readLength);
+}

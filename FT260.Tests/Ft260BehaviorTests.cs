@@ -52,6 +52,30 @@ public sealed class Ft260BehaviorTests
     }
 
     [TestMethod]
+    public void SelectChannelWritesTheMuxControlByteForEachBranch()
+    {
+        var stream = new FakeHidStream();
+        using var driver = CreateDriver(stream);
+
+        driver.SelectChannel(Ft260I2cChannel.Channel0);
+        driver.SelectChannel(Ft260I2cChannel.Channel1);
+
+        Assert.AreEqual(2, stream.OutputReports.Count);
+        CollectionAssert.AreEqual(new byte[] { 0xD0, 0x70, 0x06, 0x01, 0x01 }, stream.OutputReports[0]);
+        CollectionAssert.AreEqual(new byte[] { 0xD0, 0x70, 0x06, 0x01, 0x02 }, stream.OutputReports[1]);
+    }
+
+    [TestMethod]
+    public void SelectChannelRejectsUnsupportedEnumValue()
+    {
+        var stream = new FakeHidStream();
+        using var driver = CreateDriver(stream);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => driver.SelectChannel((Ft260I2cChannel)0x03));
+        Assert.AreEqual(0, stream.OutputReports.Count);
+    }
+
+    [TestMethod]
     public void ReadUsesFiveByteHidRequestAndSevenBitAddress()
     {
         var stream = new FakeHidStream();
@@ -113,6 +137,131 @@ public sealed class Ft260BehaviorTests
         Assert.Throws<ArgumentOutOfRangeException>(() => driver.PreTransferDelayMs = -1);
     }
 
+    [TestMethod]
+    public void UartConfigurationWritesDefault115200EightNOneWithoutFlowControl()
+    {
+        var stream = new FakeHidStream();
+        using var driver = CreateUartDriver(stream);
+
+        Assert.AreEqual(Ft260UartConfiguration.Default, new Ft260UartConfiguration());
+        driver.Configure(Ft260UartConfiguration.Default);
+
+        byte[] report = stream.FeatureReports.Single();
+        Assert.AreEqual(64, report.Length);
+        CollectionAssert.AreEqual(
+            new byte[] { 0xA1, 0x41, 0x04, 0x00, 0xC2, 0x01, 0x00, 0x08, 0x00, 0x00, 0x00 },
+            report[..11]);
+    }
+
+    [TestMethod]
+    public void UartConfigurationEncodesHardwareFlowControlAndFrameFormat()
+    {
+        var stream = new FakeHidStream();
+        using var driver = CreateUartDriver(stream);
+        var configuration = new Ft260UartConfiguration(
+            9600,
+            Ft260UartFlowControl.RtsCts,
+            Ft260UartDataBits.Seven,
+            Ft260UartParity.Even,
+            Ft260UartStopBits.Two);
+
+        driver.Configure(configuration);
+
+        CollectionAssert.AreEqual(
+            new byte[] { 0xA1, 0x41, 0x01, 0x80, 0x25, 0x00, 0x00, 0x07, 0x02, 0x02, 0x00 },
+            stream.FeatureReports.Single()[..11]);
+        Assert.AreEqual(configuration, driver.Configuration);
+    }
+
+    [TestMethod]
+    public void UartWriteSplitsPayloadAtSixtyBytes()
+    {
+        var stream = new FakeHidStream();
+        using var driver = CreateUartDriver(stream);
+        byte[] payload = Enumerable.Range(0, 61).Select(value => (byte)value).ToArray();
+
+        driver.Write(payload);
+
+        Assert.AreEqual(2, stream.OutputReports.Count);
+        Assert.AreEqual((byte)0xFE, stream.OutputReports[0][0]);
+        Assert.AreEqual((byte)60, stream.OutputReports[0][1]);
+        CollectionAssert.AreEqual(payload[..60], stream.OutputReports[0][2..]);
+        CollectionAssert.AreEqual(new byte[] { 0xF0, 0x01, 60 }, stream.OutputReports[1]);
+    }
+
+    [TestMethod]
+    public void UartReadRetainsBytesNotCopiedToTheFirstBuffer()
+    {
+        var stream = new FakeHidStream();
+        stream.InputReports.Enqueue([0xF0, 0x03, 0x10, 0x20, 0x30]);
+        using var driver = CreateUartDriver(stream);
+        byte[] first = new byte[2];
+        byte[] second = new byte[2];
+
+        Assert.AreEqual(2, driver.Read(first));
+        Assert.AreEqual(1, driver.Read(second));
+        CollectionAssert.AreEqual(new byte[] { 0x10, 0x20 }, first);
+        Assert.AreEqual((byte)0x30, second[0]);
+    }
+
+    [TestMethod]
+    public void UartReadRejectsMalformedInputReport()
+    {
+        var stream = new FakeHidStream();
+        stream.InputReports.Enqueue([0xF0, 0x05, 0x01, 0x02]);
+        using var driver = CreateUartDriver(stream);
+
+        Assert.Throws<Ft260Exception>(() => driver.Read(new byte[8]));
+    }
+
+    [TestMethod]
+    public void UartWriteCanRunWhileReadWaitsForInput()
+    {
+        using var readStarted = new ManualResetEventSlim();
+        using var releaseRead = new ManualResetEventSlim();
+        var stream = new FakeHidStream();
+        stream.InputReports.Enqueue([0xF0, 0x01, 0x42]);
+        stream.ReadHandler = () =>
+        {
+            readStarted.Set();
+            releaseRead.Wait();
+        };
+        using var driver = CreateUartDriver(stream);
+
+        Task<int> readTask = Task.Run(() => driver.Read(new byte[1]));
+        Assert.IsTrue(readStarted.Wait(TimeSpan.FromSeconds(5)), "UART read did not start.");
+
+        try
+        {
+            Task writeTask = Task.Run(() => driver.Write([0x24]));
+            Assert.IsTrue(writeTask.Wait(TimeSpan.FromSeconds(1)), "UART write was blocked by the pending read.");
+            writeTask.GetAwaiter().GetResult();
+        }
+        finally
+        {
+            releaseRead.Set();
+        }
+
+        Assert.AreEqual(1, readTask.GetAwaiter().GetResult());
+        CollectionAssert.AreEqual(new byte[] { 0xF0, 0x01, 0x24 }, stream.OutputReports.Single());
+    }
+
+    [TestMethod]
+    public void UartConfigurationRejectsZeroBaudRate()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new Ft260Uart(new FakeHidDevice(new FakeHidStream()), new Ft260UartConfiguration(BaudRate: 0)));
+    }
+
+    private static Ft260Uart CreateUartDriver(FakeHidStream stream)
+    {
+        var driver = new Ft260Uart(new FakeHidDevice(stream, "fake-mi_01"));
+        typeof(Ft260Uart)
+            .GetField("_stream", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(driver, stream);
+        return driver;
+    }
+
     private static Ft260 CreateDriver(FakeHidStream stream)
     {
         var device = new FakeHidDevice(stream);
@@ -128,9 +277,9 @@ public sealed class Ft260BehaviorTests
     }
 }
 
-sealed class FakeHidDevice(FakeHidStream stream) : HidDevice
+sealed class FakeHidDevice(FakeHidStream stream, string devicePath = "fake-mi_00") : HidDevice
 {
-    public override string DevicePath => "fake-mi_00";
+    public override string DevicePath => devicePath;
     public override int ProductID => Ft260.DefaultPid;
     public override int VendorID => Ft260.DefaultVid;
     public override int ReleaseNumberBcd => 0x0100;
@@ -153,7 +302,9 @@ sealed class FakeHidStream : HidStream
     public ConcurrentQueue<byte> Statuses { get; } = new();
     public ConcurrentQueue<byte[]> InputReports { get; } = new();
     public Action<byte[]>? WriteHandler { get; set; }
+    public Action? ReadHandler { get; set; }
     public List<byte[]> OutputReports { get; } = [];
+    public List<byte[]> FeatureReports { get; } = [];
     public int WriteCount { get; private set; }
     public int ResetCount { get; private set; }
 
@@ -186,12 +337,14 @@ sealed class FakeHidStream : HidStream
 
     public override void SetFeature(byte[] buffer, int offset, int count)
     {
+        FeatureReports.Add(buffer.AsSpan(offset, count).ToArray());
         if (buffer[offset] == 0xA1 && buffer[offset + 1] == 0x20)
             ResetCount++;
     }
 
     public override int Read(byte[] buffer, int offset, int count)
     {
+        ReadHandler?.Invoke();
         if (ReadTimeout == 1)
             throw new TimeoutException();
 

@@ -16,7 +16,6 @@ public sealed partial class Ft260
 
         SetSystemFeature(SetSystemClock, 0x02);
         SetSystemFeature(SetI2cMode, 0x01);
-        SetSystemFeature(SetUartMode, 0x00);
         ResetI2c();
         SetI2cClock(InitialI2cClockKhz);
     }

@@ -1,18 +1,25 @@
-namespace FT260;
+using FT260;
 
+namespace MCP4725;
+
+/// <summary>Controls an MCP4725 12-bit, single-channel DAC over an I2C transport.</summary>
 public sealed class Mcp4725
 {
+    /// <summary>First supported 7-bit I2C address (A2:A0 = 000).</summary>
     public const byte MinimumAddress = 0x60;
+    /// <summary>Last supported 7-bit I2C address (A2:A0 = 111).</summary>
     public const byte MaximumAddress = 0x67;
+    /// <summary>Largest supported 12-bit DAC code.</summary>
     public const ushort MaximumDacCode = 0x0FFF;
 
     private const byte WriteDacRegisterCommand = 0x40;
     private const int DacCodeCount = 4096;
 
-    private readonly Ft260 _bridge;
+    private readonly IFt260I2c _bridge;
     private readonly int _referenceVoltageMillivolts;
 
-    public Mcp4725(Ft260 bridge, byte address, int referenceVoltageMillivolts)
+    /// <summary>Creates a driver using the supplied transport and configured reference voltage.</summary>
+    public Mcp4725(IFt260I2c bridge, byte address, int referenceVoltageMillivolts)
     {
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
 
@@ -24,9 +31,12 @@ public sealed class Mcp4725
         _referenceVoltageMillivolts = referenceVoltageMillivolts;
     }
 
+    /// <summary>The device's 7-bit I2C address.</summary>
     public byte Address { get; }
 
-    public static byte FindMcp4725Address(Ft260 bridge)
+    /// <summary>Returns the first responding address in the supported MCP4725 address range.</summary>
+    /// <exception cref="Ft260Exception">No supported address acknowledges as an MCP4725.</exception>
+    public static byte FindMcp4725Address(IFt260I2c bridge)
     {
         ArgumentNullException.ThrowIfNull(bridge);
 
@@ -45,6 +55,7 @@ public sealed class Mcp4725
         throw new Ft260Exception("MCP4725 not found at addresses 0x60 through 0x67.");
     }
 
+    /// <summary>Sets the output using integer millivolts, without writing the EEPROM.</summary>
     public void SetVoltage(int millivolts)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(millivolts);
@@ -56,6 +67,7 @@ public sealed class Mcp4725
         SetDacCode(dacCode);
     }
 
+    /// <summary>Sets the volatile DAC register to a 12-bit code, without writing the EEPROM.</summary>
     public void SetDacCode(ushort dacCode)
     {
         if (dacCode > MaximumDacCode)
@@ -66,6 +78,7 @@ public sealed class Mcp4725
             [WriteDacRegisterCommand, (byte)(dacCode >> 4), (byte)((dacCode & 0x0F) << 4)]);
     }
 
+    /// <summary>Reads the current 12-bit DAC register value.</summary>
     public ushort GetDacCode()
     {
         byte[] report = _bridge.Read(Address, 3);

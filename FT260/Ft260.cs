@@ -2,7 +2,7 @@
 
 namespace FT260;
 
-public sealed partial class Ft260 : IDisposable
+public sealed partial class Ft260 : IDisposable, IFt260I2c
 {
     public const int DefaultVid = 0x0403;
     public const int DefaultPid = 0x6030;

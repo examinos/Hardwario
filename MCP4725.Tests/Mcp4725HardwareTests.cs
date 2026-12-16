@@ -1,14 +1,13 @@
 using FT260;
+using MCP4725;
 
-namespace FT260.Tests;
+namespace MCP4725.Tests;
 
 [TestClass]
 [TestCategory("Hardware")]
 [DoNotParallelize]
 public sealed class Mcp4725HardwareTests
 {
-    private const byte I2cMuxAddress = 0x70;
-    private const byte I2cMuxChannel0 = 0x01;
     private const int ReferenceVoltageMillivolts = 3300;
 
     public TestContext TestContext { get; set; } = null!;
@@ -17,7 +16,7 @@ public sealed class Mcp4725HardwareTests
     public void RespondsAndReturnsDacRegister()
     {
         using Ft260 bridge = OpenBridge();
-        SelectMuxChannel0(bridge);
+        bridge.SelectChannel(Ft260I2cChannel.Channel0);
 
         byte address = Mcp4725.FindMcp4725Address(bridge);
         var dac = new Mcp4725(bridge, address, ReferenceVoltageMillivolts);
@@ -30,7 +29,7 @@ public sealed class Mcp4725HardwareTests
     public void WriteChangesAndRestoresOriginalDacCode()
     {
         using Ft260 bridge = OpenBridge();
-        SelectMuxChannel0(bridge);
+        bridge.SelectChannel(Ft260I2cChannel.Channel0);
 
         byte address = Mcp4725.FindMcp4725Address(bridge);
         var dac = new Mcp4725(bridge, address, ReferenceVoltageMillivolts);
@@ -53,11 +52,6 @@ public sealed class Mcp4725HardwareTests
             ushort restoredCode = dac.GetDacCode();
             Assert.AreEqual(originalCode, restoredCode, "MCP4725 original DAC code was not restored.");
         }
-    }
-
-    private static void SelectMuxChannel0(Ft260 bridge)
-    {
-        bridge.Write(I2cMuxAddress, [I2cMuxChannel0]);
     }
 
     private static Ft260 OpenBridge()

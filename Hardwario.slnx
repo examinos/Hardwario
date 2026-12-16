@@ -1,4 +1,8 @@
 <Solution>
   <Project Path="FT260.Tests/FT260.Tests.csproj" />
   <Project Path="FT260/FT260.csproj" />
+  <Project Path="INA219.Tests/INA219.Tests.csproj" />
+  <Project Path="INA219/INA219.csproj" />
+  <Project Path="MCP4725.Tests/MCP4725.Tests.csproj" />
+  <Project Path="MCP4725/MCP4725.csproj" />
 </Solution>

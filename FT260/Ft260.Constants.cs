@@ -11,7 +11,6 @@ public sealed partial class Ft260
 
     private const byte SetSystemClock = 0x01;
     private const byte SetI2cMode = 0x02;
-    private const byte SetUartMode = 0x03;
     private const byte ResetI2cCommand = 0x20;
     private const byte SetI2cClockCommand = 0x22;
 
