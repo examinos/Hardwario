@@ -20,9 +20,11 @@ public sealed class Mcp4725HardwareTests
 
         byte address = Mcp4725.FindMcp4725Address(bridge);
         var dac = new Mcp4725(bridge, address, ReferenceVoltageMillivolts);
-        ushort dacCode = dac.GetDacCode();
+        Mcp4725State state = dac.ReadState();
 
-        TestContext.WriteLine($"MCP4725 at 0x{address:X2}: DAC code 0x{dacCode:X3}.");
+        Assert.IsTrue(state.IsReady, "MCP4725 is not ready.");
+        TestContext.WriteLine(
+            $"MCP4725 at 0x{address:X2}: DAC code 0x{state.DacCode:X3}, mode {state.PowerDownMode}, power-on reset {state.PowerOnResetDetected}.");
     }
 
     [TestMethod]

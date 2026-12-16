@@ -30,6 +30,84 @@ public sealed class Mcp4725BehaviorTests
     }
 
     [TestMethod]
+    public void SetDacCodeEncodesPowerDownModeIntoVolatileCommand()
+    {
+        var transport = new FakeI2cTransport();
+        var dac = new Mcp4725(transport, 0x60, 3300);
+
+        dac.SetDacCode(0xABC, Mcp4725PowerDownMode.Ohm100K);
+
+        CollectionAssert.AreEqual(new byte[] { 0x44, 0xAB, 0xC0 }, transport.Writes.Single().Data);
+    }
+
+    [TestMethod]
+    public void WriteEepromUsesSeparatePersistentCommand()
+    {
+        var transport = new FakeI2cTransport();
+        var dac = new Mcp4725(transport, 0x60, 3300);
+
+        dac.WriteEeprom(0xABC, Mcp4725PowerDownMode.HighImpedance);
+
+        CollectionAssert.AreEqual(new byte[] { 0x66, 0xAB, 0xC0 }, transport.Writes.Single().Data);
+    }
+
+    [TestMethod]
+    public void ReadStateReturnsVolatileCodePowerDownAndReadyStatus()
+    {
+        var transport = new FakeI2cTransport();
+        transport.ReadResults.Enqueue([0xE0, 0xAB, 0xC0]);
+        var dac = new Mcp4725(transport, 0x60, 3300);
+
+        Mcp4725State state = dac.ReadState();
+
+        Assert.AreEqual((ushort)0xABC, state.DacCode);
+        Assert.AreEqual(Mcp4725PowerDownMode.Ohm100K, state.PowerDownMode);
+        Assert.IsTrue(state.IsReady);
+        Assert.IsTrue(state.PowerOnResetDetected);
+        Assert.AreEqual(3, transport.ReadLengths.Single());
+    }
+
+    [TestMethod]
+    public void ReadStateReportsNotReadyWithoutDiscardingTheStatus()
+    {
+        var transport = new FakeI2cTransport();
+        transport.ReadResults.Enqueue([0x60, 0xAB, 0xC0]);
+        transport.ReadResults.Enqueue([0x60, 0xAB, 0xC0]);
+        var dac = new Mcp4725(transport, 0x60, 3300);
+
+        Mcp4725State state = dac.ReadState();
+
+        Assert.IsFalse(state.IsReady);
+        Assert.IsTrue(state.PowerOnResetDetected);
+        Assert.Throws<Ft260Exception>(() => dac.GetDacCode());
+    }
+
+    [TestMethod]
+    public void ReadEepromStateReturnsPersistedCodeAndPowerDownMode()
+    {
+        var transport = new FakeI2cTransport();
+        transport.ReadResults.Enqueue([0x80, 0x00, 0x00, 0x4A, 0xBC]);
+        var dac = new Mcp4725(transport, 0x60, 3300);
+
+        Mcp4725EepromState state = dac.ReadEepromState();
+
+        Assert.AreEqual((ushort)0xABC, state.DacCode);
+        Assert.AreEqual(Mcp4725PowerDownMode.Ohm100K, state.PowerDownMode);
+        Assert.AreEqual(5, transport.ReadLengths.Single());
+    }
+
+    [TestMethod]
+    public void PowerDownMethodsRejectUnsupportedEnumValueWithoutWriting()
+    {
+        var transport = new FakeI2cTransport();
+        var dac = new Mcp4725(transport, 0x60, 3300);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => dac.SetDacCode(0x123, (Mcp4725PowerDownMode)4));
+        Assert.Throws<ArgumentOutOfRangeException>(() => dac.WriteEeprom(0x123, (Mcp4725PowerDownMode)4));
+        Assert.AreEqual(0, transport.Writes.Count);
+    }
+
+    [TestMethod]
     public void SetVoltageRejectsValuesOutsideReferenceRange()
     {
         var transport = new FakeI2cTransport();
@@ -66,6 +144,7 @@ internal sealed class FakeI2cTransport : IFt260I2c
 {
     public List<(byte Address, byte[] Data)> Writes { get; } = [];
     public List<byte> ReadAddresses { get; } = [];
+    public List<int> ReadLengths { get; } = [];
     public List<Ft260I2cChannel> SelectedChannels { get; } = [];
     public Queue<byte[]> ReadResults { get; } = new();
     public Queue<Exception> ReadFailures { get; } = new();
@@ -75,6 +154,7 @@ internal sealed class FakeI2cTransport : IFt260I2c
     public byte[] Read(byte address, int length)
     {
         ReadAddresses.Add(address);
+        ReadLengths.Add(length);
         if (ReadFailures.TryDequeue(out Exception? failure))
             throw failure;
         return ReadResults.Dequeue();

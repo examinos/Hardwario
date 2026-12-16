@@ -77,6 +77,74 @@ public sealed class Ina219BehaviorTests
     }
 
     [TestMethod]
+    public void ReadConfigurationFlagsDecodesEveryNamedDefaultSetting()
+    {
+        var transport = new FakeI2cTransport();
+        transport.ReadResults.Enqueue([0x39, 0x9F]);
+        var monitor = new Ina219(transport);
+
+        Ina219ConfigurationFlags flags = monitor.ReadConfigurationFlags();
+
+        Assert.AreEqual(
+            Ina219ConfigurationFlags.BusVoltageRange32V |
+            Ina219ConfigurationFlags.ShuntPgaRange320mV |
+            Ina219ConfigurationFlags.BusAdcBits12 |
+            Ina219ConfigurationFlags.ShuntAdcBits12 |
+            Ina219ConfigurationFlags.OperatingModeShuntAndBusContinuous,
+            flags);
+        StringAssert.Contains(flags.ToString(), nameof(Ina219ConfigurationFlags.BusVoltageRange32V));
+        StringAssert.Contains(flags.ToString(), nameof(Ina219ConfigurationFlags.ShuntPgaRange320mV));
+    }
+
+    [TestMethod]
+    public void WriteConfigurationFlagsEncodesNamedSettingsWithoutRawBitValues()
+    {
+        var transport = new FakeI2cTransport();
+        var monitor = new Ina219(transport);
+        Ina219ConfigurationFlags flags =
+            Ina219ConfigurationFlags.BusVoltageRange16V |
+            Ina219ConfigurationFlags.ShuntPgaRange80mV |
+            Ina219ConfigurationFlags.BusAdcBits10 |
+            Ina219ConfigurationFlags.ShuntAdcSamples4 |
+            Ina219ConfigurationFlags.OperatingModeShuntAndBusContinuous;
+
+        monitor.WriteConfigurationFlags(flags);
+
+        CollectionAssert.AreEqual(new byte[] { 0x00, 0x08, 0xD7 }, transport.Writes.Single().Data);
+    }
+
+    [TestMethod]
+    public void UpdateConfigurationFlagsChangesSelectedGroupsAndPreservesTheRest()
+    {
+        var transport = new FakeI2cTransport();
+        transport.ReadResults.Enqueue([0x39, 0x9F]);
+        var monitor = new Ina219(transport);
+
+        monitor.UpdateConfigurationFlags(
+            Ina219ConfigurationFlags.BusVoltageRange16V |
+            Ina219ConfigurationFlags.ShuntPgaRange80mV);
+
+        CollectionAssert.AreEqual(new byte[] { 0x00, 0x09, 0x9F }, transport.Writes.Single().Data);
+    }
+
+    [TestMethod]
+    public void ConfigurationFlagWritesRejectMissingOrConflictingChoices()
+    {
+        var transport = new FakeI2cTransport();
+        var monitor = new Ina219(transport);
+
+        Assert.Throws<ArgumentException>(() => monitor.WriteConfigurationFlags(Ina219ConfigurationFlags.None));
+        Assert.Throws<ArgumentException>(() => monitor.WriteConfigurationFlags(
+            Ina219ConfigurationFlags.BusVoltageRange16V |
+            Ina219ConfigurationFlags.BusVoltageRange32V |
+            Ina219ConfigurationFlags.ShuntPgaRange80mV |
+            Ina219ConfigurationFlags.BusAdcBits12 |
+            Ina219ConfigurationFlags.ShuntAdcBits12 |
+            Ina219ConfigurationFlags.OperatingModeShuntAndBusContinuous));
+        Assert.AreEqual(0, transport.Writes.Count);
+    }
+
+    [TestMethod]
     public void CalibrationRejectsInvalidOrUnrepresentableValues()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => Ina219.CalculateCalibration(0, 0.001));

@@ -13,6 +13,7 @@ public sealed class Mcp4725
     public const ushort MaximumDacCode = 0x0FFF;
 
     private const byte WriteDacRegisterCommand = 0x40;
+    private const byte WriteDacAndEepromCommand = 0x60;
     private const int DacCodeCount = 4096;
 
     private readonly IFt260I2c _bridge;
@@ -56,7 +57,10 @@ public sealed class Mcp4725
     }
 
     /// <summary>Sets the output using integer millivolts, without writing the EEPROM.</summary>
-    public void SetVoltage(int millivolts)
+    public void SetVoltage(int millivolts) => SetVoltage(millivolts, Mcp4725PowerDownMode.Normal);
+
+    /// <summary>Sets the output voltage and volatile power-down mode, without writing the EEPROM.</summary>
+    public void SetVoltage(int millivolts, Mcp4725PowerDownMode powerDownMode)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(millivolts);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(millivolts, _referenceVoltageMillivolts);
@@ -64,27 +68,85 @@ public sealed class Mcp4725
         ushort dacCode = (ushort)Math.Min(
             (long)millivolts * DacCodeCount / _referenceVoltageMillivolts,
             MaximumDacCode);
-        SetDacCode(dacCode);
+        SetDacCode(dacCode, powerDownMode);
     }
 
     /// <summary>Sets the volatile DAC register to a 12-bit code, without writing the EEPROM.</summary>
-    public void SetDacCode(ushort dacCode)
+    public void SetDacCode(ushort dacCode) => SetDacCode(dacCode, Mcp4725PowerDownMode.Normal);
+
+    /// <summary>Sets the volatile DAC register and output mode, without writing the EEPROM.</summary>
+    public void SetDacCode(ushort dacCode, Mcp4725PowerDownMode powerDownMode)
+    {
+        ValidateDacCode(dacCode);
+        ValidatePowerDownMode(powerDownMode);
+        WriteDac(WriteDacRegisterCommand, dacCode, powerDownMode);
+    }
+
+    /// <summary>Sets the DAC code and output mode in both the volatile registers and EEPROM.</summary>
+    /// <remarks>EEPROM has limited write endurance; use only when the value must persist across power cycles.</remarks>
+    public void WriteEeprom(ushort dacCode, Mcp4725PowerDownMode powerDownMode = Mcp4725PowerDownMode.Normal)
+    {
+        ValidateDacCode(dacCode);
+        ValidatePowerDownMode(powerDownMode);
+        WriteDac(WriteDacAndEepromCommand, dacCode, powerDownMode);
+    }
+
+    /// <summary>Reads the current volatile DAC code, output mode, and device status.</summary>
+    public Mcp4725State ReadState()
+    {
+        byte[] report = _bridge.Read(Address, 3);
+
+        return new Mcp4725State(
+            (ushort)((report[1] << 4) | (report[2] >> 4)),
+            (Mcp4725PowerDownMode)((report[0] >> 4) & 0x03),
+            IsReady: (report[0] & 0x80) != 0,
+            PowerOnResetDetected: (report[0] & 0x40) != 0);
+    }
+
+    /// <summary>Reads the current 12-bit DAC register value and requires the device to be ready.</summary>
+    public ushort GetDacCode()
+    {
+        Mcp4725State state = ReadState();
+        if (!state.IsReady)
+            throw new Ft260Exception("MCP4725 did not report the ready status bit.");
+
+        return state.DacCode;
+    }
+
+    /// <summary>Reads the code and output mode saved in EEPROM.</summary>
+    public Mcp4725EepromState ReadEepromState()
+    {
+        byte[] report = _bridge.Read(Address, 5);
+        ValidateReadyStatus(report[0]);
+
+        return new Mcp4725EepromState(
+            (ushort)(((report[3] & 0x0F) << 8) | report[4]),
+            (Mcp4725PowerDownMode)((report[3] >> 5) & 0x03));
+    }
+
+    private void WriteDac(byte command, ushort dacCode, Mcp4725PowerDownMode powerDownMode)
+    {
+        byte commandWithMode = (byte)(command | ((byte)powerDownMode << 1));
+        _bridge.Write(
+            Address,
+            [commandWithMode, (byte)(dacCode >> 4), (byte)((dacCode & 0x0F) << 4)]);
+    }
+
+    private static void ValidateDacCode(ushort dacCode)
     {
         if (dacCode > MaximumDacCode)
             throw new ArgumentOutOfRangeException(nameof(dacCode));
-
-        _bridge.Write(
-            Address,
-            [WriteDacRegisterCommand, (byte)(dacCode >> 4), (byte)((dacCode & 0x0F) << 4)]);
     }
 
-    /// <summary>Reads the current 12-bit DAC register value.</summary>
-    public ushort GetDacCode()
+    private static void ValidatePowerDownMode(Mcp4725PowerDownMode powerDownMode)
     {
-        byte[] report = _bridge.Read(Address, 3);
-        if ((report[0] & 0x80) == 0)
-            throw new Ft260Exception("MCP4725 did not report the ready status bit.");
+        if (!Enum.IsDefined(powerDownMode))
+            throw new ArgumentOutOfRangeException(nameof(powerDownMode));
+    }
 
-        return (ushort)((report[1] << 4) | (report[2] >> 4));
+    private static void ValidateReadyStatus(byte status)
+    {
+        if ((status & 0x80) == 0)
+            throw new Ft260Exception("MCP4725 did not report the ready status bit.");
     }
 }

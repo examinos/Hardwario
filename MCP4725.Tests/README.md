@@ -8,5 +8,9 @@ address `0x70`, scan `0x60`-`0x67`, and restore the original DAC code in a
 `finally` block. Run the `Hardware` category only with the intended hardware
 connected. Normal behavior tests do not require hardware.
 
-The driver writes command `0x40` to update the volatile DAC register; it does
-not write the EEPROM command `0x60`.
+The driver uses `Mcp4725PowerDownMode` to select normal output, 1 kOhm, 100 kOhm,
+or high-impedance power-down behavior. `ReadState()` returns the volatile DAC code,
+mode, ready state, and power-on-reset status. `SetDacCode(code, mode)` only updates
+volatile registers. EEPROM writes are deliberately explicit via `WriteEeprom(code, mode)`
+because the EEPROM has limited write endurance; `ReadEepromState()` reads its saved
+code and mode. Ordinary `SetVoltage` and `SetDacCode` calls never write EEPROM.

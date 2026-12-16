@@ -109,6 +109,44 @@ public sealed class Ina219
     /// <summary>Reads the raw, unsigned configuration register.</summary>
     public ushort ReadConfigurationRegister() => ReadRegister(Ina219Register.Configuration);
 
+    /// <summary>Reads the configuration as named setting flags.</summary>
+    public Ina219ConfigurationFlags ReadConfigurationFlags() =>
+        DecodeConfigurationFlags(ReadConfigurationRegister());
+
+    /// <summary>Writes a complete configuration assembled from named setting flags.</summary>
+    /// <param name="configuration">Exactly one choice from each setting group.</param>
+    /// <exception cref="ArgumentException">A setting group is missing or has multiple choices.</exception>
+    public void WriteConfigurationFlags(Ina219ConfigurationFlags configuration)
+    {
+        ValidateCompleteConfigurationFlags(configuration);
+        var decoded = DecodeConfigurationOptions(configuration);
+        ushort registerValue = EncodeConfiguration(
+            decoded.BusVoltageRange,
+            decoded.ShuntPgaRange,
+            decoded.BusAdcMode,
+            decoded.ShuntAdcMode,
+            decoded.OperatingMode);
+
+        WriteRegister(Ina219Register.Configuration, registerValue);
+        _busVoltageRange = decoded.BusVoltageRange;
+        _shuntPgaRange = decoded.ShuntPgaRange;
+        _busAdcMode = decoded.BusAdcMode;
+        _shuntAdcMode = decoded.ShuntAdcMode;
+        _operatingMode = decoded.OperatingMode;
+    }
+
+    /// <summary>Changes one or more configuration groups while preserving all unspecified settings.</summary>
+    /// <remarks>This performs a read followed by a write; callers sharing the device must synchronize the complete update.</remarks>
+    /// <param name="changes">One named choice for each group to change; unspecified groups are preserved.</param>
+    /// <exception cref="ArgumentException">A changed group has multiple choices, or no group was specified.</exception>
+    public void UpdateConfigurationFlags(Ina219ConfigurationFlags changes)
+    {
+        ValidateConfigurationFlagChanges(changes);
+        Ina219ConfigurationFlags current = ReadConfigurationFlags();
+        Ina219ConfigurationFlags updated = ReplaceConfigurationGroups(current, changes);
+        WriteConfigurationFlags(updated);
+    }
+
     /// <summary>Reads the signed raw shunt-voltage register.</summary>
     public short ReadShuntVoltageRegister() => unchecked((short)ReadRegister(Ina219Register.ShuntVoltage));
 
@@ -290,6 +328,238 @@ public sealed class Ina219
             ((ushort)shuntAdcMode << 3) |
             (ushort)operatingMode);
     }
+
+    private static Ina219ConfigurationFlags DecodeConfigurationFlags(ushort registerValue)
+    {
+        var options = DecodeConfigurationOptions(
+            (Ina219BusVoltageRange)((registerValue >> 13) & 0x01),
+            (Ina219ShuntPgaRange)((registerValue >> 11) & 0x03),
+            (Ina219AdcMode)((registerValue >> 7) & 0x0F),
+            (Ina219AdcMode)((registerValue >> 3) & 0x0F),
+            (Ina219OperatingMode)(registerValue & 0x07));
+        return options;
+    }
+
+    private static Ina219ConfigurationFlags DecodeConfigurationOptions(
+        Ina219BusVoltageRange busVoltageRange,
+        Ina219ShuntPgaRange shuntPgaRange,
+        Ina219AdcMode busAdcMode,
+        Ina219AdcMode shuntAdcMode,
+        Ina219OperatingMode operatingMode) =>
+        GetBusVoltageRangeFlag(busVoltageRange) |
+        GetShuntPgaRangeFlag(shuntPgaRange) |
+        GetBusAdcModeFlag(busAdcMode) |
+        GetShuntAdcModeFlag(shuntAdcMode) |
+        GetOperatingModeFlag(operatingMode);
+
+    private static (Ina219BusVoltageRange BusVoltageRange,
+        Ina219ShuntPgaRange ShuntPgaRange,
+        Ina219AdcMode BusAdcMode,
+        Ina219AdcMode ShuntAdcMode,
+        Ina219OperatingMode OperatingMode) DecodeConfigurationOptions(Ina219ConfigurationFlags configuration)
+    {
+        ValidateCompleteConfigurationFlags(configuration);
+        return (
+            (configuration & Ina219ConfigurationFlags.BusVoltageRangeMask) switch
+            {
+                Ina219ConfigurationFlags.BusVoltageRange16V => Ina219BusVoltageRange.Volts16,
+                Ina219ConfigurationFlags.BusVoltageRange32V => Ina219BusVoltageRange.Volts32,
+                _ => throw new ArgumentException("Invalid bus voltage range flag.", nameof(configuration))
+            },
+            (configuration & Ina219ConfigurationFlags.ShuntPgaRangeMask) switch
+            {
+                Ina219ConfigurationFlags.ShuntPgaRange40mV => Ina219ShuntPgaRange.Millivolts40,
+                Ina219ConfigurationFlags.ShuntPgaRange80mV => Ina219ShuntPgaRange.Millivolts80,
+                Ina219ConfigurationFlags.ShuntPgaRange160mV => Ina219ShuntPgaRange.Millivolts160,
+                Ina219ConfigurationFlags.ShuntPgaRange320mV => Ina219ShuntPgaRange.Millivolts320,
+                _ => throw new ArgumentException("Invalid shunt PGA range flag.", nameof(configuration))
+            },
+            GetBusAdcMode(configuration),
+            GetShuntAdcMode(configuration),
+            GetOperatingMode(configuration));
+    }
+
+    private static Ina219AdcMode GetBusAdcMode(Ina219ConfigurationFlags configuration) =>
+        (configuration & Ina219ConfigurationFlags.BusAdcModeMask) switch
+        {
+            Ina219ConfigurationFlags.BusAdcBits9 => Ina219AdcMode.Bits9,
+            Ina219ConfigurationFlags.BusAdcBits10 => Ina219AdcMode.Bits10,
+            Ina219ConfigurationFlags.BusAdcBits11 => Ina219AdcMode.Bits11,
+            Ina219ConfigurationFlags.BusAdcBits12 => Ina219AdcMode.Bits12,
+            Ina219ConfigurationFlags.BusAdcSamples2 => Ina219AdcMode.Samples2,
+            Ina219ConfigurationFlags.BusAdcSamples4 => Ina219AdcMode.Samples4,
+            Ina219ConfigurationFlags.BusAdcSamples8 => Ina219AdcMode.Samples8,
+            Ina219ConfigurationFlags.BusAdcSamples16 => Ina219AdcMode.Samples16,
+            Ina219ConfigurationFlags.BusAdcSamples32 => Ina219AdcMode.Samples32,
+            Ina219ConfigurationFlags.BusAdcSamples64 => Ina219AdcMode.Samples64,
+            Ina219ConfigurationFlags.BusAdcSamples128 => Ina219AdcMode.Samples128,
+            _ => throw new ArgumentException("Invalid bus ADC mode flag.", nameof(configuration))
+        };
+
+    private static Ina219AdcMode GetShuntAdcMode(Ina219ConfigurationFlags configuration) =>
+        (configuration & Ina219ConfigurationFlags.ShuntAdcModeMask) switch
+        {
+            Ina219ConfigurationFlags.ShuntAdcBits9 => Ina219AdcMode.Bits9,
+            Ina219ConfigurationFlags.ShuntAdcBits10 => Ina219AdcMode.Bits10,
+            Ina219ConfigurationFlags.ShuntAdcBits11 => Ina219AdcMode.Bits11,
+            Ina219ConfigurationFlags.ShuntAdcBits12 => Ina219AdcMode.Bits12,
+            Ina219ConfigurationFlags.ShuntAdcSamples2 => Ina219AdcMode.Samples2,
+            Ina219ConfigurationFlags.ShuntAdcSamples4 => Ina219AdcMode.Samples4,
+            Ina219ConfigurationFlags.ShuntAdcSamples8 => Ina219AdcMode.Samples8,
+            Ina219ConfigurationFlags.ShuntAdcSamples16 => Ina219AdcMode.Samples16,
+            Ina219ConfigurationFlags.ShuntAdcSamples32 => Ina219AdcMode.Samples32,
+            Ina219ConfigurationFlags.ShuntAdcSamples64 => Ina219AdcMode.Samples64,
+            Ina219ConfigurationFlags.ShuntAdcSamples128 => Ina219AdcMode.Samples128,
+            _ => throw new ArgumentException("Invalid shunt ADC mode flag.", nameof(configuration))
+        };
+
+    private static Ina219OperatingMode GetOperatingMode(Ina219ConfigurationFlags configuration) =>
+        (configuration & Ina219ConfigurationFlags.OperatingModeMask) switch
+        {
+            Ina219ConfigurationFlags.OperatingModePowerDown => Ina219OperatingMode.PowerDown,
+            Ina219ConfigurationFlags.OperatingModeShuntVoltageTriggered => Ina219OperatingMode.ShuntVoltageTriggered,
+            Ina219ConfigurationFlags.OperatingModeBusVoltageTriggered => Ina219OperatingMode.BusVoltageTriggered,
+            Ina219ConfigurationFlags.OperatingModeShuntAndBusTriggered => Ina219OperatingMode.ShuntAndBusTriggered,
+            Ina219ConfigurationFlags.OperatingModeAdcOff => Ina219OperatingMode.AdcOff,
+            Ina219ConfigurationFlags.OperatingModeShuntVoltageContinuous => Ina219OperatingMode.ShuntVoltageContinuous,
+            Ina219ConfigurationFlags.OperatingModeBusVoltageContinuous => Ina219OperatingMode.BusVoltageContinuous,
+            Ina219ConfigurationFlags.OperatingModeShuntAndBusContinuous => Ina219OperatingMode.ShuntAndBusContinuous,
+            _ => throw new ArgumentException("Invalid operating mode flag.", nameof(configuration))
+        };
+
+    private static Ina219ConfigurationFlags ReplaceConfigurationGroups(
+        Ina219ConfigurationFlags current,
+        Ina219ConfigurationFlags changes)
+    {
+        Ina219ConfigurationFlags updated = current;
+        updated = ReplaceGroup(updated, changes, Ina219ConfigurationFlags.BusVoltageRangeMask);
+        updated = ReplaceGroup(updated, changes, Ina219ConfigurationFlags.ShuntPgaRangeMask);
+        updated = ReplaceGroup(updated, changes, Ina219ConfigurationFlags.BusAdcModeMask);
+        updated = ReplaceGroup(updated, changes, Ina219ConfigurationFlags.ShuntAdcModeMask);
+        updated = ReplaceGroup(updated, changes, Ina219ConfigurationFlags.OperatingModeMask);
+        return updated;
+    }
+
+    private static Ina219ConfigurationFlags ReplaceGroup(
+        Ina219ConfigurationFlags current,
+        Ina219ConfigurationFlags changes,
+        Ina219ConfigurationFlags groupMask)
+    {
+        Ina219ConfigurationFlags groupChange = changes & groupMask;
+        return groupChange == Ina219ConfigurationFlags.None
+            ? current
+            : (current & ~groupMask) | groupChange;
+    }
+
+    private static void ValidateConfigurationFlagChanges(Ina219ConfigurationFlags changes)
+    {
+        if ((changes & ~Ina219ConfigurationFlags.All) != 0 || changes == Ina219ConfigurationFlags.None)
+            throw new ArgumentException("Specify one or more valid INA219 configuration choices.", nameof(changes));
+
+        ValidateOptionalSingleChoice(changes, Ina219ConfigurationFlags.BusVoltageRangeMask, nameof(changes));
+        ValidateOptionalSingleChoice(changes, Ina219ConfigurationFlags.ShuntPgaRangeMask, nameof(changes));
+        ValidateOptionalSingleChoice(changes, Ina219ConfigurationFlags.BusAdcModeMask, nameof(changes));
+        ValidateOptionalSingleChoice(changes, Ina219ConfigurationFlags.ShuntAdcModeMask, nameof(changes));
+        ValidateOptionalSingleChoice(changes, Ina219ConfigurationFlags.OperatingModeMask, nameof(changes));
+    }
+
+    private static void ValidateCompleteConfigurationFlags(Ina219ConfigurationFlags configuration)
+    {
+        if ((configuration & ~Ina219ConfigurationFlags.All) != 0)
+            throw new ArgumentException("Configuration contains unsupported flags.", nameof(configuration));
+
+        ValidateRequiredSingleChoice(configuration, Ina219ConfigurationFlags.BusVoltageRangeMask, nameof(configuration));
+        ValidateRequiredSingleChoice(configuration, Ina219ConfigurationFlags.ShuntPgaRangeMask, nameof(configuration));
+        ValidateRequiredSingleChoice(configuration, Ina219ConfigurationFlags.BusAdcModeMask, nameof(configuration));
+        ValidateRequiredSingleChoice(configuration, Ina219ConfigurationFlags.ShuntAdcModeMask, nameof(configuration));
+        ValidateRequiredSingleChoice(configuration, Ina219ConfigurationFlags.OperatingModeMask, nameof(configuration));
+    }
+
+    private static void ValidateRequiredSingleChoice(
+        Ina219ConfigurationFlags configuration,
+        Ina219ConfigurationFlags groupMask,
+        string parameterName)
+    {
+        if (!IsSingleFlag(configuration & groupMask))
+            throw new ArgumentException("Configuration must contain exactly one choice from every setting group.", parameterName);
+    }
+
+    private static void ValidateOptionalSingleChoice(
+        Ina219ConfigurationFlags configuration,
+        Ina219ConfigurationFlags groupMask,
+        string parameterName)
+    {
+        Ina219ConfigurationFlags choice = configuration & groupMask;
+        if (choice != Ina219ConfigurationFlags.None && !IsSingleFlag(choice))
+            throw new ArgumentException("Specify at most one choice from each setting group.", parameterName);
+    }
+
+    private static bool IsSingleFlag(Ina219ConfigurationFlags value)
+    {
+        ulong bits = (ulong)value;
+        return bits != 0 && (bits & (bits - 1)) == 0;
+    }
+
+    private static Ina219ConfigurationFlags GetBusVoltageRangeFlag(Ina219BusVoltageRange value) => value switch
+    {
+        Ina219BusVoltageRange.Volts16 => Ina219ConfigurationFlags.BusVoltageRange16V,
+        Ina219BusVoltageRange.Volts32 => Ina219ConfigurationFlags.BusVoltageRange32V,
+        _ => throw new ArgumentOutOfRangeException(nameof(value))
+    };
+
+    private static Ina219ConfigurationFlags GetShuntPgaRangeFlag(Ina219ShuntPgaRange value) => value switch
+    {
+        Ina219ShuntPgaRange.Millivolts40 => Ina219ConfigurationFlags.ShuntPgaRange40mV,
+        Ina219ShuntPgaRange.Millivolts80 => Ina219ConfigurationFlags.ShuntPgaRange80mV,
+        Ina219ShuntPgaRange.Millivolts160 => Ina219ConfigurationFlags.ShuntPgaRange160mV,
+        Ina219ShuntPgaRange.Millivolts320 => Ina219ConfigurationFlags.ShuntPgaRange320mV,
+        _ => throw new ArgumentOutOfRangeException(nameof(value))
+    };
+
+    private static Ina219ConfigurationFlags GetBusAdcModeFlag(Ina219AdcMode value) => value switch
+    {
+        Ina219AdcMode.Bits9 => Ina219ConfigurationFlags.BusAdcBits9,
+        Ina219AdcMode.Bits10 => Ina219ConfigurationFlags.BusAdcBits10,
+        Ina219AdcMode.Bits11 => Ina219ConfigurationFlags.BusAdcBits11,
+        Ina219AdcMode.Bits12 => Ina219ConfigurationFlags.BusAdcBits12,
+        Ina219AdcMode.Samples2 => Ina219ConfigurationFlags.BusAdcSamples2,
+        Ina219AdcMode.Samples4 => Ina219ConfigurationFlags.BusAdcSamples4,
+        Ina219AdcMode.Samples8 => Ina219ConfigurationFlags.BusAdcSamples8,
+        Ina219AdcMode.Samples16 => Ina219ConfigurationFlags.BusAdcSamples16,
+        Ina219AdcMode.Samples32 => Ina219ConfigurationFlags.BusAdcSamples32,
+        Ina219AdcMode.Samples64 => Ina219ConfigurationFlags.BusAdcSamples64,
+        Ina219AdcMode.Samples128 => Ina219ConfigurationFlags.BusAdcSamples128,
+        _ => throw new ArgumentOutOfRangeException(nameof(value))
+    };
+
+    private static Ina219ConfigurationFlags GetShuntAdcModeFlag(Ina219AdcMode value) => value switch
+    {
+        Ina219AdcMode.Bits9 => Ina219ConfigurationFlags.ShuntAdcBits9,
+        Ina219AdcMode.Bits10 => Ina219ConfigurationFlags.ShuntAdcBits10,
+        Ina219AdcMode.Bits11 => Ina219ConfigurationFlags.ShuntAdcBits11,
+        Ina219AdcMode.Bits12 => Ina219ConfigurationFlags.ShuntAdcBits12,
+        Ina219AdcMode.Samples2 => Ina219ConfigurationFlags.ShuntAdcSamples2,
+        Ina219AdcMode.Samples4 => Ina219ConfigurationFlags.ShuntAdcSamples4,
+        Ina219AdcMode.Samples8 => Ina219ConfigurationFlags.ShuntAdcSamples8,
+        Ina219AdcMode.Samples16 => Ina219ConfigurationFlags.ShuntAdcSamples16,
+        Ina219AdcMode.Samples32 => Ina219ConfigurationFlags.ShuntAdcSamples32,
+        Ina219AdcMode.Samples64 => Ina219ConfigurationFlags.ShuntAdcSamples64,
+        Ina219AdcMode.Samples128 => Ina219ConfigurationFlags.ShuntAdcSamples128,
+        _ => throw new ArgumentOutOfRangeException(nameof(value))
+    };
+
+    private static Ina219ConfigurationFlags GetOperatingModeFlag(Ina219OperatingMode value) => value switch
+    {
+        Ina219OperatingMode.PowerDown => Ina219ConfigurationFlags.OperatingModePowerDown,
+        Ina219OperatingMode.ShuntVoltageTriggered => Ina219ConfigurationFlags.OperatingModeShuntVoltageTriggered,
+        Ina219OperatingMode.BusVoltageTriggered => Ina219ConfigurationFlags.OperatingModeBusVoltageTriggered,
+        Ina219OperatingMode.ShuntAndBusTriggered => Ina219ConfigurationFlags.OperatingModeShuntAndBusTriggered,
+        Ina219OperatingMode.AdcOff => Ina219ConfigurationFlags.OperatingModeAdcOff,
+        Ina219OperatingMode.ShuntVoltageContinuous => Ina219ConfigurationFlags.OperatingModeShuntVoltageContinuous,
+        Ina219OperatingMode.BusVoltageContinuous => Ina219ConfigurationFlags.OperatingModeBusVoltageContinuous,
+        Ina219OperatingMode.ShuntAndBusContinuous => Ina219ConfigurationFlags.OperatingModeShuntAndBusContinuous,
+        _ => throw new ArgumentOutOfRangeException(nameof(value))
+    };
 
     private void ConfigureCalibration(double shuntResistanceOhms, double currentLsbAmps)
     {
