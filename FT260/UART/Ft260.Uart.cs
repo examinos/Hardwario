@@ -9,23 +9,15 @@ namespace FT260;
 /// The Bridge Module routes this single UART to its UART pin headers; it does not provide
 /// independent UART ports or UART address handling.
 /// </summary>
-public sealed class Ft260Uart : IDisposable
+public sealed partial class Ft260Uart : IFt260Uart
 {
-    private const byte ReportSystemSetting = 0xA1;
-    private const byte ReportUartDataMin = 0xF0;
-    private const byte ReportUartDataMax = 0xFE;
-    private const byte ReportUartInterruptStatus = 0xB1;
-    private const byte ConfigureUartCommand = 0x41;
-    private const byte SetUartBreakCommand = 0x46;
-    private const int MaximumPayloadLength = 60;
-
     private readonly HidDevice _device;
     private readonly object _sync = new();
     private readonly object _readSync = new();
     private readonly object _writeSync = new();
     private HidStream? _stream;
-    private byte[] _pendingRead = [];
-    private int _pendingReadOffset;
+    private byte[] _bufferedReadData = [];
+    private int _bufferedReadOffset;
     private int _timeoutMs = 1000;
     private Ft260UartConfiguration _configuration;
 
@@ -45,7 +37,7 @@ public sealed class Ft260Uart : IDisposable
     {
         _device = device ?? throw new ArgumentNullException(nameof(device));
         _configuration = configuration ?? Ft260UartConfiguration.Default;
-        ValidateConfiguration(_configuration);
+        ValidateUartConfiguration(_configuration);
     }
 
     /// <summary>Read/write timeout in milliseconds. Defaults to 1000.</summary>
@@ -100,7 +92,7 @@ public sealed class Ft260Uart : IDisposable
             try
             {
                 _stream.ReadTimeout = _timeoutMs;
-                ApplyConfiguration(_configuration);
+                ApplyUartConfiguration(_configuration);
             }
             catch
             {
@@ -120,8 +112,8 @@ public sealed class Ft260Uart : IDisposable
         {
             _stream?.Dispose();
             _stream = null;
-            _pendingRead = [];
-            _pendingReadOffset = 0;
+            _bufferedReadData = [];
+            _bufferedReadOffset = 0;
         }
     }
 
@@ -134,95 +126,17 @@ public sealed class Ft260Uart : IDisposable
     /// <exception cref="IOException">The HID transport fails while applying settings.</exception>
     public void Configure(Ft260UartConfiguration configuration)
     {
-        ValidateConfiguration(configuration);
+        ValidateUartConfiguration(configuration);
         lock (_writeSync)
         lock (_sync)
         {
-            EnsureOpen();
-            ApplyConfiguration(configuration);
+            EnsureUartOpen();
+            ApplyUartConfiguration(configuration);
             _configuration = configuration;
         }
     }
 
-    /// <summary>Writes all supplied bytes, split into FT260 UART reports of at most 60 bytes.</summary>
-    /// <param name="data">Bytes to transmit; an empty payload is a no-op.</param>
-    /// <exception cref="InvalidOperationException">The UART interface is not open.</exception>
-    /// <exception cref="IOException">The HID transport fails while transmitting.</exception>
-    public void Write(ReadOnlySpan<byte> data)
-    {
-        lock (_writeSync)
-        {
-            HidStream stream;
-            lock (_sync)
-            {
-                EnsureOpen();
-                stream = _stream!;
-            }
-
-            int offset = 0;
-            while (offset < data.Length)
-            {
-                int count = Math.Min(MaximumPayloadLength, data.Length - offset);
-                byte[] report = new byte[count + 2];
-                report[0] = GetDataReportId(count);
-                report[1] = checked((byte)count);
-                data.Slice(offset, count).CopyTo(report.AsSpan(2));
-                stream.Write(report, 0, report.Length);
-                offset += count;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Reads up to <paramref name="buffer"/>. Waits for at least one UART report when no buffered
-    /// data is available, then returns any remaining bytes from that report on subsequent calls.
-    /// </summary>
-    /// <param name="buffer">Destination for received bytes; an empty buffer returns zero.</param>
-    /// <returns>The number of bytes copied.</returns>
-    /// <exception cref="InvalidOperationException">The UART interface is not open.</exception>
-    /// <exception cref="TimeoutException">No UART report arrives before <see cref="TimeoutMs"/>.</exception>
-    /// <exception cref="Ft260Exception">The FT260 returns a malformed UART report.</exception>
-    /// <exception cref="IOException">The HID transport fails while receiving.</exception>
-    public int Read(Span<byte> buffer)
-    {
-        if (buffer.IsEmpty)
-            return 0;
-
-        lock (_readSync)
-        {
-            HidStream stream;
-            lock (_sync)
-            {
-                EnsureOpen();
-                stream = _stream!;
-            }
-
-            if (_pendingReadOffset >= _pendingRead.Length)
-                ReadNextReport(stream);
-
-            int count = Math.Min(buffer.Length, _pendingRead.Length - _pendingReadOffset);
-            _pendingRead.AsSpan(_pendingReadOffset, count).CopyTo(buffer);
-            _pendingReadOffset += count;
-            return count;
-        }
-    }
-
-    /// <summary>Sets or clears the UART break condition.</summary>
-    public void SetBreak(bool enabled)
-    {
-        lock (_writeSync)
-        lock (_sync)
-        {
-            EnsureOpen();
-            byte[] report = new byte[64];
-            report[0] = ReportSystemSetting;
-            report[1] = SetUartBreakCommand;
-            report[2] = enabled ? (byte)1 : (byte)0;
-            _stream!.SetFeature(report);
-        }
-    }
-
-    private void ApplyConfiguration(Ft260UartConfiguration configuration)
+    private void ApplyUartConfiguration(Ft260UartConfiguration configuration)
     {
         byte[] report = new byte[64];
         report[0] = ReportSystemSetting;
@@ -236,46 +150,7 @@ public sealed class Ft260Uart : IDisposable
         _stream!.SetFeature(report);
     }
 
-    private void ReadNextReport(HidStream stream)
-    {
-        while (true)
-        {
-            byte[] report = stream.Read();
-            if (report.Length < 2)
-                throw InvalidInputReport("Report is shorter than its header.");
-
-            if (report[0] == ReportUartInterruptStatus)
-                continue;
-
-            if (report[0] is < ReportUartDataMin or > ReportUartDataMax)
-                throw InvalidInputReport($"Unexpected report ID 0x{report[0]:X2}.");
-
-            int payloadLength = report[1];
-            int reportCapacity = (report[0] - ReportUartDataMin + 1) * 4;
-            if (payloadLength is < 1 or > MaximumPayloadLength ||
-                payloadLength > reportCapacity ||
-                report.Length < payloadLength + 2)
-            {
-                throw InvalidInputReport($"Invalid UART payload length {payloadLength}.");
-            }
-
-            _pendingRead = report.AsSpan(2, payloadLength).ToArray();
-            _pendingReadOffset = 0;
-            return;
-        }
-    }
-
-    private Ft260Exception InvalidInputReport(string message) =>
-        new($"Invalid FT260 UART input report: {message}");
-
-    private static byte GetDataReportId(int length)
-    {
-        if (length is < 1 or > MaximumPayloadLength)
-            throw new ArgumentOutOfRangeException(nameof(length));
-        return checked((byte)(ReportUartDataMin + (length - 1) / 4));
-    }
-
-    private static void ValidateConfiguration(Ft260UartConfiguration configuration)
+    private static void ValidateUartConfiguration(Ft260UartConfiguration configuration)
     {
         ArgumentOutOfRangeException.ThrowIfZero(configuration.BaudRate);
         if (!Enum.IsDefined(configuration.FlowControl))
@@ -288,7 +163,7 @@ public sealed class Ft260Uart : IDisposable
             throw new ArgumentOutOfRangeException(nameof(configuration.StopBits));
     }
 
-    private void EnsureOpen()
+    private void EnsureUartOpen()
     {
         if (_stream == null)
             throw new InvalidOperationException("FT260 UART interface is not open.");

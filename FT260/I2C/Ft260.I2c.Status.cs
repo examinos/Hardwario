@@ -24,7 +24,7 @@ public sealed partial class Ft260
         }
     }
 
-    private void WaitForIdle(bool expectBusBusy)
+    private void WaitForI2cIdle(bool expectBusBusy)
     {
         Stopwatch stopwatch = Stopwatch.StartNew();
 
@@ -36,7 +36,7 @@ public sealed partial class Ft260
             {
                 if (status.Error)
                 {
-                    ResetAfterFailedTransfer();
+                    ResetI2cAfterFailedTransfer();
                     throw new Ft260I2cException(status);
                 }
 
@@ -44,7 +44,7 @@ public sealed partial class Ft260
                 {
                     if (!status.BusBusy)
                     {
-                        ResetAfterFailedTransfer();
+                        ResetI2cAfterFailedTransfer();
                         throw new Ft260Exception(
                             "I2C bus měl zůstat BUS BUSY.");
                     }
@@ -53,14 +53,14 @@ public sealed partial class Ft260
                 {
                     if (status.BusBusy)
                     {
-                        CheckTimeout(stopwatch);
+                        CheckI2cTransferTimeout(stopwatch);
                         Thread.Sleep(1);
                         continue;
                     }
 
                     if (!status.Success)
                     {
-                        ResetAfterFailedTransfer();
+                        ResetI2cAfterFailedTransfer();
                         throw new Ft260Exception(
                             "FT260 nehlásí úspěšně dokončenou I2C transakci.");
                     }
@@ -69,7 +69,7 @@ public sealed partial class Ft260
                 return;
             }
 
-            CheckTimeout(stopwatch);
+            CheckI2cTransferTimeout(stopwatch);
             Thread.Sleep(1);
         }
     }

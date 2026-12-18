@@ -91,6 +91,24 @@ public sealed class Ft260BehaviorTests
     }
 
     [TestMethod]
+    public void ReadFillsCallerBufferAndReturnsItsLength()
+    {
+        var stream = new FakeHidStream();
+        stream.InputReports.Enqueue([0xD0, 0x03, 0x80, 0x00, 0xA5]);
+        using var driver = CreateDriver(stream);
+        IFt260I2c transport = driver;
+        byte[] buffer = new byte[3];
+
+        int bytesRead = transport.Read(0x60, buffer);
+
+        Assert.AreEqual(3, bytesRead);
+        CollectionAssert.AreEqual(new byte[] { 0x80, 0x00, 0xA5 }, buffer);
+        CollectionAssert.AreEqual(
+            new byte[] { 0xC2, 0x60, 0x06, 0x03, 0x00 },
+            stream.OutputReports.Single());
+    }
+
+    [TestMethod]
     public void WriteReadIsAtomicAgainstConcurrentWrite()
     {
         using var firstWriteEntered = new ManualResetEventSlim();
@@ -135,6 +153,8 @@ public sealed class Ft260BehaviorTests
         Assert.AreEqual(321, stream.WriteTimeout, "WriteTimeout was not updated immediately.");
         Assert.Throws<ArgumentOutOfRangeException>(() => driver.TimeoutMs = 0);
         Assert.Throws<ArgumentOutOfRangeException>(() => driver.PreTransferDelayMs = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => driver.InitialI2cClockKhz = 59);
+        Assert.Throws<ArgumentOutOfRangeException>(() => driver.InitialI2cClockKhz = 3401);
     }
 
     [TestMethod]
@@ -202,6 +222,19 @@ public sealed class Ft260BehaviorTests
         Assert.AreEqual(1, driver.Read(second));
         CollectionAssert.AreEqual(new byte[] { 0x10, 0x20 }, first);
         Assert.AreEqual((byte)0x30, second[0]);
+    }
+
+    [TestMethod]
+    public void UartReadReturnsAvailableReportPayloadWithoutBuffer()
+    {
+        var stream = new FakeHidStream();
+        stream.InputReports.Enqueue([0xF0, 0x03, 0x10, 0x20, 0x30]);
+        using var driver = CreateUartDriver(stream);
+        IFt260Uart uart = driver;
+
+        byte[] result = uart.Read();
+
+        CollectionAssert.AreEqual(new byte[] { 0x10, 0x20, 0x30 }, result);
     }
 
     [TestMethod]

@@ -9,10 +9,10 @@ public sealed partial class Ft260
     {
         GetChipVersion();
 
-        byte[] system = CreateReport();
-        system[0] = ReportSystemStatus;
-        _stream!.GetFeature(system);
-        ValidateFeatureReport(system, ReportSystemStatus);
+        byte[] systemReport = CreateReport();
+        systemReport[0] = ReportSystemStatus;
+        _stream!.GetFeature(systemReport);
+        ValidateFeatureReport(systemReport, ReportSystemStatus);
 
         SetSystemFeature(SetSystemClock, 0x02);
         SetSystemFeature(SetI2cMode, 0x01);
@@ -20,26 +20,26 @@ public sealed partial class Ft260
         SetI2cClock(InitialI2cClockKhz);
     }
 
-    private static void ValidateFeatureReport(byte[] report, byte expectedId)
+    private static void ValidateFeatureReport(byte[] featureReport, byte expectedReportId)
     {
-        if (report.Length < 2 || report[0] != expectedId)
+        if (featureReport.Length < 2 || featureReport[0] != expectedReportId)
             throw new Ft260Exception(
-                $"Neočekávaný feature report 0x{report[0]:X2}, očekáváno 0x{expectedId:X2}.");
+                $"Neočekávaný feature report 0x{featureReport[0]:X2}, očekáváno 0x{expectedReportId:X2}.");
     }
 
     private void SetSystemFeature(
         byte command,
         byte value)
     {
-        byte[] report = CreateReport();
-        report[0] = ReportSystemStatus;
-        report[1] = command;
-        report[2] = value;
+        byte[] featureReport = CreateReport();
+        featureReport[0] = ReportSystemStatus;
+        featureReport[1] = command;
+        featureReport[2] = value;
 
-        _stream!.SetFeature(report);
+        _stream!.SetFeature(featureReport);
     }
 
-    private static byte GetWriteCondition(
+    private static byte GetI2cWriteCondition(
         bool start,
         bool stop)
     {
@@ -55,28 +55,24 @@ public sealed partial class Ft260
         return 0;
     }
 
-    private static byte GetDataReportId(int length)
+    private static byte GetI2cDataReportId(int payloadLength)
     {
-        if (length is < 1 or > MaxWritePayload)
-            throw new ArgumentOutOfRangeException(
-                nameof(length));
-
         return checked(
             (byte)(
                 ReportI2cDataMin +
-                (length - 1) / 4));
+                (payloadLength - 1) / 4));
     }
 
-    private void FlushInputReports()
+    private void DiscardPendingInputReports()
     {
         EnsureOpen();
 
-        int originalTimeout = _stream!.ReadTimeout;
+        int originalReadTimeout = _stream!.ReadTimeout;
         _stream.ReadTimeout = 1;
 
         try
         {
-            for (int i = 0; i < 8; i++)
+            for (int reportIndex = 0; reportIndex < 8; reportIndex++)
             {
                 try
                 {
@@ -90,39 +86,39 @@ public sealed partial class Ft260
         }
         finally
         {
-            _stream.ReadTimeout = originalTimeout;
+            _stream.ReadTimeout = originalReadTimeout;
         }
     }
 
-    private Ft260Exception InvalidInputReport(string message)
+    private Ft260Exception CreateInvalidI2cInputReportException(string message)
     {
-        ResetAfterFailedTransfer();
+        ResetI2cAfterFailedTransfer();
         return new Ft260Exception($"Neplatný FT260 I2C input report: {message}");
     }
 
-    private T ExecuteWithRetry<T>(Func<T> operation)
+    private T ExecuteI2cWithRetry<T>(Func<T> operation)
     {
         try
         {
             return operation();
         }
-        catch (Exception ex) when (IsTransient(ex))
+        catch (Exception exception) when (IsTransientI2cFailure(exception))
         {
-            ResetAfterFailedTransfer();
+            ResetI2cAfterFailedTransfer();
             return operation();
         }
     }
 
-    private void ExecuteWithRetry(Action operation)
+    private void ExecuteI2cWithRetry(Action operation)
     {
-        ExecuteWithRetry(() =>
+        ExecuteI2cWithRetry(() =>
         {
             operation();
             return true;
         });
     }
 
-    private static bool IsTransient(Exception exception)
+    private static bool IsTransientI2cFailure(Exception exception)
     {
         return exception is TimeoutException ||
             exception is Ft260I2cException
@@ -131,17 +127,17 @@ public sealed partial class Ft260
             };
     }
 
-    private void CheckTimeout(Stopwatch stopwatch)
+    private void CheckI2cTransferTimeout(Stopwatch stopwatch)
     {
         if (stopwatch.ElapsedMilliseconds > TimeoutMs)
         {
-            ResetAfterFailedTransfer();
+            ResetI2cAfterFailedTransfer();
             throw new TimeoutException(
                 "Timeout při čekání na dokončení I2C transakce FT260.");
         }
     }
 
-    private void ResetAfterFailedTransfer()
+    private void ResetI2cAfterFailedTransfer()
     {
         try
         {
@@ -168,12 +164,9 @@ public sealed partial class Ft260
                 "FT260 není otevřen.");
     }
 
-    private static void ValidateAddress(byte address)
+    private static void ValidateI2cAddress(byte address)
     {
-        if (address > 0x7f)
-            throw new ArgumentOutOfRangeException(
-                nameof(address),
-                "Je očekávána 7bitová I2C adresa.");
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(address, (byte)0x7f);
     }
 
     private static HidDevice FindI2cDevice(

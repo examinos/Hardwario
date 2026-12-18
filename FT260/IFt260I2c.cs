@@ -26,15 +26,31 @@ public interface IFt260I2c
     /// <exception cref="TimeoutException">The transfer times out.</exception>
     void SelectChannel(Ft260I2cChannel channel);
 
-    /// <summary>Reads exactly <paramref name="length"/> bytes from a 7-bit I2C address.</summary>
+    /// <summary>Reads exactly <paramref name="readLength"/> bytes from a 7-bit I2C address.</summary>
     /// <param name="address">The unshifted 7-bit target address (0x00-0x7F).</param>
-    /// <param name="length">The positive number of bytes to read.</param>
+    /// <param name="readLength">The positive number of bytes to read.</param>
     /// <returns>The bytes read, in device-defined order.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The address or length is invalid.</exception>
     /// <exception cref="IOException">The transport fails.</exception>
     /// <exception cref="Ft260Exception">The FT260 reports an I2C error.</exception>
     /// <exception cref="TimeoutException">The transfer times out.</exception>
-    byte[] Read(byte address, int length);
+    byte[] Read(byte address, int readLength);
+
+    /// <summary>Reads exactly <paramref name="buffer"/>.Length bytes into a caller-provided buffer.</summary>
+    /// <param name="address">The unshifted 7-bit target address (0x00-0x7F).</param>
+    /// <param name="buffer">A destination for the bytes read; must not be empty.</param>
+    /// <returns>The number of bytes read, equal to <paramref name="buffer"/>.Length on success.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The address or buffer length is invalid.</exception>
+    /// <exception cref="IOException">The transport fails.</exception>
+    /// <exception cref="Ft260Exception">The FT260 reports an I2C error.</exception>
+    /// <exception cref="TimeoutException">The transfer times out.</exception>
+    int Read(byte address, Span<byte> buffer)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(buffer.Length);
+        byte[] readData = Read(address, buffer.Length);
+        readData.CopyTo(buffer);
+        return readData.Length;
+    }
 
     /// <summary>Writes the supplied bytes to a 7-bit I2C address.</summary>
     /// <param name="address">The unshifted 7-bit target address (0x00-0x7F).</param>

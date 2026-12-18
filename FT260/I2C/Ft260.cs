@@ -24,6 +24,7 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c
     private HidStream? _stream;
     private int _timeoutMs = 1000;
     private int _preTransferDelayMs = 10;
+    private int _initialI2cClockKhz = 100;
 
     public int TimeoutMs
     {
@@ -64,7 +65,22 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c
         }
     }
 
-    public int InitialI2cClockKhz { get; set; } = 100;
+    public int InitialI2cClockKhz
+    {
+        get
+        {
+            lock (_sync)
+                return _initialI2cClockKhz;
+        }
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 60);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(value, 3400);
+
+            lock (_sync)
+                _initialI2cClockKhz = value;
+        }
+    }
 
     public void Open()
     {
@@ -72,13 +88,6 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c
         {
             if (_stream != null)
                 return;
-
-            if (TimeoutMs <= 0)
-                throw new ArgumentOutOfRangeException(nameof(TimeoutMs));
-            if (PreTransferDelayMs < 0)
-                throw new ArgumentOutOfRangeException(nameof(PreTransferDelayMs));
-            if (InitialI2cClockKhz is < 60 or > 3400)
-                throw new ArgumentOutOfRangeException(nameof(InitialI2cClockKhz));
 
             var configuration = new OpenConfiguration();
 
@@ -158,13 +167,12 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c
 
     public void SetI2cClock(int clockKhz)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(clockKhz, 60);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(clockKhz, 3400);
+
         lock (_sync)
         {
             EnsureOpen();
-
-            if (clockKhz is < 60 or > 3400)
-                throw new ArgumentOutOfRangeException(
-                    nameof(clockKhz));
 
             byte[] report = CreateReport();
 
