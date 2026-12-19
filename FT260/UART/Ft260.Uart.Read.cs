@@ -69,25 +69,26 @@ public sealed partial class Ft260Uart
         while (true)
         {
             byte[] inputReport = stream.Read();
+            if (inputReport.Length > 0 && inputReport[0] == ReportUartInterruptStatus)
+            {
+                _pendingInterruptReports.Enqueue(inputReport);
+                continue;
+            }
+
             if (inputReport.Length < 2)
                 throw CreateInvalidUartInputReportException("Report is shorter than its header.");
-
-            if (inputReport[0] == ReportUartInterruptStatus)
-                continue;
 
             if (inputReport[0] is < ReportUartDataMin or > ReportUartDataMax)
                 throw CreateInvalidUartInputReportException($"Unexpected report ID 0x{inputReport[0]:X2}.");
 
-            int dataLength = inputReport[1];
-            int reportDataCapacity = (inputReport[0] - ReportUartDataMin + 1) * 4;
-            if (dataLength is < 1 or > MaximumPayloadLength ||
-                dataLength > reportDataCapacity ||
-                inputReport.Length < dataLength + 2)
+            try
             {
-                throw CreateInvalidUartInputReportException($"Invalid UART payload length {dataLength}.");
+                _bufferedReadData = Ft260ReportProtocol.ParseUartDataReport(inputReport);
             }
-
-            _bufferedReadData = inputReport.AsSpan(2, dataLength).ToArray();
+            catch (Ft260Exception exception)
+            {
+                throw CreateInvalidUartInputReportException(exception.Message);
+            }
             _bufferedReadOffset = 0;
             return;
         }

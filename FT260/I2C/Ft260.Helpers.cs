@@ -9,58 +9,29 @@ public sealed partial class Ft260
     {
         GetChipVersion();
 
-        byte[] systemReport = CreateReport();
-        systemReport[0] = ReportSystemStatus;
-        _stream!.GetFeature(systemReport);
-        ValidateFeatureReport(systemReport, ReportSystemStatus);
+        GetSystemStatus();
 
-        SetSystemFeature(SetSystemClock, 0x02);
-        SetSystemFeature(SetI2cMode, 0x01);
+        SetSystemFeature(Ft260SystemRequest.SetSystemClock, 0x02);
+        SetSystemFeature(Ft260SystemRequest.SetI2cMode, 0x01);
         ResetI2c();
         SetI2cClock(InitialI2cClockKhz);
     }
 
-    private static void ValidateFeatureReport(byte[] featureReport, byte expectedReportId)
+    private void SetSystemFeature(Ft260SystemRequest request, byte value)
     {
-        if (featureReport.Length < 2 || featureReport[0] != expectedReportId)
-            throw new Ft260Exception(
-                $"Neočekávaný feature report 0x{featureReport[0]:X2}, očekáváno 0x{expectedReportId:X2}.");
+        Span<byte> parameters = stackalloc byte[] { value };
+        _stream!.SetFeature(Ft260ReportProtocol.BuildSystemRequest(request, parameters));
     }
 
-    private void SetSystemFeature(
-        byte command,
-        byte value)
-    {
-        byte[] featureReport = CreateReport();
-        featureReport[0] = ReportSystemStatus;
-        featureReport[1] = command;
-        featureReport[2] = value;
-
-        _stream!.SetFeature(featureReport);
-    }
-
-    private static byte GetI2cWriteCondition(
-        bool start,
-        bool stop)
+    private static Ft260I2cCondition GetI2cWriteCondition(bool start, bool stop)
     {
         if (start && stop)
-            return I2cConditionStartAndStop;
-
+            return Ft260I2cCondition.StartAndStop;
         if (start)
-            return I2cConditionStart;
-
+            return Ft260I2cCondition.Start;
         if (stop)
-            return I2cConditionStop;
-
-        return 0;
-    }
-
-    private static byte GetI2cDataReportId(int payloadLength)
-    {
-        return checked(
-            (byte)(
-                ReportI2cDataMin +
-                (payloadLength - 1) / 4));
+            return Ft260I2cCondition.Stop;
+        return Ft260I2cCondition.None;
     }
 
     private void DiscardPendingInputReports()

@@ -140,9 +140,9 @@ public sealed partial class Ft260
                 MaxWritePayload,
                 data.Length - dataOffset);
 
-            byte transferCondition = dataOffset == 0
-                ? I2cConditionStart
-                : (byte)0;
+            Ft260I2cCondition transferCondition = dataOffset == 0
+                ? Ft260I2cCondition.Start
+                : Ft260I2cCondition.None;
 
             WriteI2cDataReport(
                 address,
@@ -156,23 +156,19 @@ public sealed partial class Ft260
     private void WriteI2cDataReport(
         byte address,
         ReadOnlySpan<byte> writePayload,
-        byte transferCondition)
+        Ft260I2cCondition transferCondition)
     {
         EnsureOpen();
 
-        byte[] report = CreateReport();
-
-        report[0] = GetI2cDataReportId(writePayload.Length);
-        report[1] = address;
-        report[2] = transferCondition;
-        report[3] = checked((byte)writePayload.Length);
-
-        writePayload.CopyTo(report.AsSpan(4));
+        byte[] report = Ft260ReportProtocol.BuildI2cDataReport(
+            address,
+            writePayload,
+            transferCondition);
 
         if (PreTransferDelayMs > 0)
             Thread.Sleep(PreTransferDelayMs);
 
         _stream!.Write(report, 0, writePayload.Length + 4);
-        WaitForI2cIdle(expectBusBusy: (transferCondition & I2cConditionStop) == 0);
+        WaitForI2cIdle(expectBusBusy: (transferCondition & Ft260I2cCondition.Stop) == 0);
     }
 }

@@ -10,17 +10,7 @@ public sealed partial class Ft260
         {
             EnsureOpen();
 
-            byte[] report = CreateReport();
-            report[0] = ReportI2cStatus;
-
-            _stream!.GetFeature(report);
-
-            if (report[0] != ReportI2cStatus)
-                throw new Ft260Exception(
-                    $"Neočekávaný status report 0x{report[0]:X2}.");
-
-            ushort clockKhz = (ushort)(report[2] | (report[3] << 8));
-            return new Ft260I2cStatus(report[1], clockKhz);
+            return Ft260ReportProtocol.ParseI2cStatus(GetFeatureReport(Ft260ReportId.I2cStatus));
         }
     }
 

@@ -1,0 +1,48 @@
+namespace FT260;
+
+/// <summary>Report IDs listed by FTDI AN_394, section 4.3, plus the unlisted 0xDF catalog entry.</summary>
+public enum Ft260ReportId : byte
+{
+    ChipCode = 0xA0,
+    SystemSetting = 0xA1,
+    Gpio = 0xB0,
+    UartInterruptStatus = 0xB1,
+    I2cStatus = 0xC0,
+    I2cReadRequest = 0xC2,
+    I2cDataFirst = 0xD0,
+    I2cData08 = 0xD1,
+    I2cData0C = 0xD2,
+    I2cData10 = 0xD3,
+    I2cData14 = 0xD4,
+    I2cData18 = 0xD5,
+    I2cData1C = 0xD6,
+    I2cData20 = 0xD7,
+    I2cData24 = 0xD8,
+    I2cData28 = 0xD9,
+    I2cData2C = 0xDA,
+    I2cData30 = 0xDB,
+    I2cData34 = 0xDC,
+    I2cData38 = 0xDD,
+    I2cData3C = 0xDE,
+    I2cDataLast = I2cData3C,
+    /// <summary>Not listed in AN_394 v1.3; no report layout is asserted for this value.</summary>
+    I2cDataOverflow = 0xDF,
+    UartStatus = 0xE0,
+    UartRiDcdStatus = 0xE2,
+    UartDataFirst = 0xF0,
+    UartData08 = 0xF1,
+    UartData0C = 0xF2,
+    UartData10 = 0xF3,
+    UartData14 = 0xF4,
+    UartData18 = 0xF5,
+    UartData1C = 0xF6,
+    UartData20 = 0xF7,
+    UartData24 = 0xF8,
+    UartData28 = 0xF9,
+    UartData2C = 0xFA,
+    UartData30 = 0xFB,
+    UartData34 = 0xFC,
+    UartData38 = 0xFD,
+    UartData3C = 0xFE,
+    UartDataLast = UartData3C
+}

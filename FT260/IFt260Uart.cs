@@ -18,6 +18,36 @@ public interface IFt260Uart : IDisposable
     /// <summary>Applies UART baud, frame format, and flow-control settings.</summary>
     void Configure(Ft260UartConfiguration configuration);
 
+    /// <summary>Sets UART mode independently using system request 0x03.</summary>
+    void SetMode(Ft260UartFlowControl mode);
+
+    /// <summary>Reads a feature report by report ID.</summary>
+    byte[] GetFeatureReport(Ft260ReportId reportId);
+
+    /// <summary>Sends a raw feature output report.</summary>
+    void SetFeatureReport(ReadOnlySpan<byte> report);
+
+    /// <summary>Sends a documented A1 System Setting request.</summary>
+    void SetSystemRequest(Ft260SystemRequest request, ReadOnlySpan<byte> parameters);
+
+    /// <summary>Reads the decoded system status from feature report A1.</summary>
+    Ft260SystemStatus GetSystemStatus();
+
+    /// <summary>Reads the decoded UART configuration from feature report E0.</summary>
+    Ft260UartStatus GetUartStatus();
+
+    /// <summary>Reads the DCD and ring-indicator state from feature report E2.</summary>
+    Ft260UartModemStatus GetModemStatus();
+
+    /// <summary>Reads the next raw input report.</summary>
+    byte[] ReadRawReport();
+
+    /// <summary>Writes a raw UART data report (F0-FE).</summary>
+    void WriteRawReport(ReadOnlySpan<byte> report);
+
+    /// <summary>Dequeues a UART interrupt report received while reading UART data.</summary>
+    bool TryReadInterruptReport(out byte[] report);
+
     /// <summary>Writes supplied bytes to the UART.</summary>
     void Write(ReadOnlySpan<byte> data);
 

@@ -17,20 +17,8 @@ public sealed partial class Ft260
     /// </remarks>
     public bool GetBridgeLed()
     {
-        lock (_sync)
-        {
-            EnsureOpen();
-
-            byte[] report = CreateReport();
-            report[0] = ReportGpio;
-            _stream!.GetFeature(report);
-
-            if (report[0] != ReportGpio)
-                throw new Ft260Exception(
-                    $"Neočekávaný GPIO report 0x{report[0]:X2}.");
-
-            return (report[3] & GpioHMask) != 0;
-        }
+        Ft260GpioState gpio = GetGpioState();
+        return (gpio.GpioAToHValues & GpioHMask) != 0;
     }
 
     /// <summary>
@@ -48,22 +36,13 @@ public sealed partial class Ft260
     {
         lock (_sync)
         {
-            EnsureOpen();
-
-            byte[] report = CreateReport();
-            report[0] = ReportGpio;
-            _stream!.GetFeature(report);
-
-            if (report[0] != ReportGpio)
-                throw new Ft260Exception(
-                    $"Neočekávaný GPIO report 0x{report[0]:X2}.");
-
+            Ft260GpioState gpio = GetGpioState();
+            byte[] report = gpio.RawReport;
             report[3] = enabled
                 ? (byte)(report[3] | GpioHMask)
                 : (byte)(report[3] & ~GpioHMask);
             report[4] |= GpioHMask;
-
-            _stream.SetFeature(report);
+            SetFeatureReport(report);
         }
     }
 }

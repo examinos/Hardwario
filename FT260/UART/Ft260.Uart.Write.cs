@@ -23,10 +23,7 @@ public sealed partial class Ft260Uart
             while (dataOffset < data.Length)
             {
                 int chunkLength = Math.Min(MaximumPayloadLength, data.Length - dataOffset);
-                byte[] report = new byte[chunkLength + 2];
-                report[0] = GetUartDataReportId(chunkLength);
-                report[1] = checked((byte)chunkLength);
-                data.Slice(dataOffset, chunkLength).CopyTo(report.AsSpan(2));
+                byte[] report = Ft260ReportProtocol.BuildUartDataReport(data.Slice(dataOffset, chunkLength));
                 stream.Write(report, 0, report.Length);
                 dataOffset += chunkLength;
             }
@@ -40,16 +37,11 @@ public sealed partial class Ft260Uart
         lock (_sync)
         {
             EnsureUartOpen();
-            byte[] report = new byte[64];
-            report[0] = ReportSystemSetting;
-            report[1] = SetUartBreakCommand;
-            report[2] = enabled ? (byte)1 : (byte)0;
-            _stream!.SetFeature(report);
+            Span<byte> parameters = stackalloc byte[] { enabled ? (byte)1 : (byte)0 };
+            _stream!.SetFeature(Ft260ReportProtocol.BuildSystemRequest(
+                Ft260SystemRequest.SetUartBreaking,
+                parameters));
         }
     }
 
-    private static byte GetUartDataReportId(int dataLength)
-    {
-        return checked((byte)(ReportUartDataMin + (dataLength - 1) / 4));
-    }
 }

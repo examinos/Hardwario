@@ -93,14 +93,10 @@ public sealed partial class Ft260
 
         DiscardPendingInputReports();
 
-        byte[] request = CreateReport();
-        request[0] = ReportI2cRead;
-        request[1] = address;
-        request[2] = repeatedStart
-            ? I2cConditionRepeatedStartAndStop
-            : I2cConditionStartAndStop;
-        request[3] = (byte)(readLength & 0xff);
-        request[4] = (byte)(readLength >> 8);
+        byte[] request = Ft260ReportProtocol.BuildI2cReadRequest(
+            address,
+            readLength,
+            repeatedStart ? Ft260I2cCondition.RepeatedStartAndStop : Ft260I2cCondition.StartAndStop);
 
         if (!repeatedStart && PreTransferDelayMs > 0)
             Thread.Sleep(PreTransferDelayMs);
@@ -133,31 +129,19 @@ public sealed partial class Ft260
                     ex);
             }
 
-            if (inputReport.Length < 2)
-                throw CreateInvalidI2cInputReportException("Report je kratší než hlavička.");
-
-            int reportPayloadLength = inputReport[1];
             int remainingLength = readLength - bytesRead;
-
-            if (reportPayloadLength is < 1 or > MaxReadPayload ||
-                reportPayloadLength > remainingLength ||
-                inputReport.Length < reportPayloadLength + 2)
+            byte[] payload;
+            try
             {
-                throw CreateInvalidI2cInputReportException(
-                    $"Neplatná délka payloadu {reportPayloadLength}, zbývá {remainingLength} bytů.");
+                payload = Ft260ReportProtocol.ParseI2cDataReport(inputReport, remainingLength);
+            }
+            catch (Ft260Exception exception)
+            {
+                throw CreateInvalidI2cInputReportException(exception.Message);
             }
 
-            byte expectedReportId = GetI2cDataReportId(reportPayloadLength);
-            if (inputReport[0] != expectedReportId)
-            {
-                throw CreateInvalidI2cInputReportException(
-                    $"Neočekávané Report ID 0x{inputReport[0]:X2}, " +
-                    $"očekáváno 0x{expectedReportId:X2}.");
-            }
-
-            inputReport.AsSpan(2, reportPayloadLength)
-                .CopyTo(destination.Slice(bytesRead, reportPayloadLength));
-            bytesRead += reportPayloadLength;
+            payload.CopyTo(destination.Slice(bytesRead, payload.Length));
+            bytesRead += payload.Length;
         }
 
         WaitForI2cIdle(expectBusBusy: false);
