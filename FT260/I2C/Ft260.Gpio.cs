@@ -13,7 +13,7 @@ public sealed partial class Ft260
         {
             EnsureOpen();
             byte[] report = Tf260Reports.CreateGpioReadReport();
-            _stream!.GetFeature(report);
+            GetFeature(report);
             return Tf260Reports.ParseGpioState(report);
         }
     }
@@ -62,7 +62,7 @@ public sealed partial class Ft260
 
             byte[] report = Tf260Reports.CreateGpioWriteReport(updatedGpio);
             EnsureOpen();
-            _stream!.SetFeature(report);
+            SetFeature(report);
         }
     }
 }

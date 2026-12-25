@@ -21,6 +21,29 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c
 
     private readonly HidDevice _device;
     private readonly object _sync = new();
+
+    private void SetFeature(ReadOnlySpan<byte> report)
+    {
+        int length = _stream!.Device.GetMaxFeatureReportLength();
+        if (report.Length > length)
+            throw new ArgumentOutOfRangeException(nameof(report));
+
+        byte[] buffer = new byte[length];
+        report.CopyTo(buffer);
+        _stream.SetFeature(buffer);
+    }
+
+    private void GetFeature(byte[] report)
+    {
+        int length = _stream!.Device.GetMaxFeatureReportLength();
+        if (report.Length > length)
+            throw new ArgumentOutOfRangeException(nameof(report));
+
+        byte[] buffer = new byte[length];
+        report.CopyTo(buffer, 0);
+        _stream.GetFeature(buffer);
+        buffer.AsSpan(0, report.Length).CopyTo(report);
+    }
     private HidStream? _stream;
     private int _timeoutMs = 1000;
     private int _preTransferDelayMs = 10;
@@ -135,7 +158,7 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c
         {
             EnsureOpen();
             byte[] report = Tf260Reports.CreateChipVersionReport();
-            _stream!.GetFeature(report);
+            GetFeature(report);
             return Tf260Reports.ParseChipVersion(report);
         }
     }
@@ -147,7 +170,7 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c
         {
             EnsureOpen();
             byte[] report = Tf260Reports.CreateSystemStatusReport();
-            _stream!.GetFeature(report);
+            GetFeature(report);
             return Tf260Reports.ParseSystemStatus(report);
         }
     }
@@ -157,7 +180,7 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c
         lock (_sync)
         {
             EnsureOpen();
-            _stream!.SetFeature(Tf260Reports.CreateI2cResetReport());
+            SetFeature(Tf260Reports.CreateI2cResetReport());
         }
     }
 
@@ -169,21 +192,21 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c
         lock (_sync)
         {
             EnsureOpen();
-            _stream!.SetFeature(Tf260Reports.CreateSetI2cClockSpeedReport((ushort)clockKhz));
+            SetFeature(Tf260Reports.CreateSetI2cClockSpeedReport((ushort)clockKhz));
         }
     }
 
     /// <summary>Sends a raw A1 or B0 feature output report on the I2C HID interface.</summary>
     public void SetFeatureReport(ReadOnlySpan<byte> report)
     {
-        if (report.Length != Ft260ReportProtocol.HidReportSize ||
+        if (report.Length != Tf260Reports.HidReportSize ||
             (report[0] != (byte)Ft260ReportId.SystemStatus && report[0] != (byte)Ft260ReportId.Gpio))
             throw new ArgumentException("Expected a 64-byte A1 or B0 feature output report.", nameof(report));
 
         lock (_sync)
         {
             EnsureOpen();
-            _stream!.SetFeature(report.ToArray());
+            SetFeature(report);
         }
     }
 
@@ -194,7 +217,7 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c
         {
             EnsureOpen();
             byte[] report = Tf260Reports.CreateI2cStatusReport();
-            _stream!.GetFeature(report);
+            GetFeature(report);
             return Tf260Reports.ParseI2cStatus(report);
         }
     }
@@ -228,7 +251,7 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c
         {
             EnsureOpen();
             byte[] report = _stream!.Read();
-            if (report.Length == 0 || !Ft260ReportProtocol.IsKnownReportId(report[0]))
+            if (report.Length == 0 || !Tf260Reports.IsKnownReportId(report[0]))
                 throw new Ft260Exception("The FT260 returned an unknown or empty HID report.");
             return report;
         }

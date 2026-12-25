@@ -74,7 +74,7 @@ public sealed partial class Ft260Uart
             {
                 try
                 {
-                    _pendingInterruptReports.Enqueue(Ft260ReportProtocol.ParseUartInterruptStatus(inputReport));
+                    _pendingInterruptReports.Enqueue(Tf260Reports.ParseUartInterruptStatus(inputReport));
                 }
                 catch (Ft260Exception exception)
                 {

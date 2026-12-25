@@ -21,6 +21,29 @@ public sealed partial class Ft260Uart : IFt260Uart
     private byte[] _bufferedReadData = [];
     private int _bufferedReadOffset;
     private readonly ConcurrentQueue<Ft260UartInterruptStatus> _pendingInterruptReports = new();
+
+    private void SetFeature(ReadOnlySpan<byte> report)
+    {
+        int length = _stream!.Device.GetMaxFeatureReportLength();
+        if (report.Length > length)
+            throw new ArgumentOutOfRangeException(nameof(report));
+
+        byte[] buffer = new byte[length];
+        report.CopyTo(buffer);
+        _stream.SetFeature(buffer);
+    }
+
+    private void GetFeature(byte[] report)
+    {
+        int length = _stream!.Device.GetMaxFeatureReportLength();
+        if (report.Length > length)
+            throw new ArgumentOutOfRangeException(nameof(report));
+
+        byte[] buffer = new byte[length];
+        report.CopyTo(buffer, 0);
+        _stream.GetFeature(buffer);
+        buffer.AsSpan(0, report.Length).CopyTo(report);
+    }
     private int _timeoutMs = 1000;
     private Ft260UartConfiguration _configuration;
 
@@ -127,14 +150,14 @@ public sealed partial class Ft260Uart : IFt260Uart
     /// <summary>Sends a raw feature output report on the UART HID interface.</summary>
     public void SetFeatureReport(ReadOnlySpan<byte> report)
     {
-        if (report.Length != Ft260ReportProtocol.HidReportSize || report[0] != (byte)Ft260ReportId.SystemStatus)
+        if (report.Length != Tf260Reports.HidReportSize || report[0] != (byte)Ft260ReportId.SystemStatus)
             throw new ArgumentException("Expected a 64-byte A1 feature output report.", nameof(report));
 
         lock (_writeSync)
         lock (_sync)
         {
             EnsureUartOpen();
-            _stream!.SetFeature(report.ToArray());
+            SetFeature(report);
         }
     }
 
@@ -149,7 +172,7 @@ public sealed partial class Ft260Uart : IFt260Uart
         lock (_sync)
         {
             EnsureUartOpen();
-            _stream!.SetFeature(Tf260Reports.CreateSetUartModeReport(mode));
+            SetFeature(Tf260Reports.CreateSetUartModeReport(mode));
             _configuration = _configuration with { FlowControl = mode };
         }
     }
@@ -161,7 +184,7 @@ public sealed partial class Ft260Uart : IFt260Uart
         {
             EnsureUartOpen();
             byte[] report = Tf260Reports.CreateSystemStatusReport();
-            _stream!.GetFeature(report);
+            GetFeature(report);
             return Tf260Reports.ParseSystemStatus(report);
         }
     }
@@ -173,7 +196,7 @@ public sealed partial class Ft260Uart : IFt260Uart
         {
             EnsureUartOpen();
             byte[] report = Tf260Reports.CreateUartSettingsReport();
-            _stream!.GetFeature(report);
+            GetFeature(report);
             return Tf260Reports.ParseUartSettings(report);
         }
     }
@@ -185,7 +208,7 @@ public sealed partial class Ft260Uart : IFt260Uart
         {
             EnsureUartOpen();
             byte[] report = Tf260Reports.CreateUartDcdRiStatusReport();
-            _stream!.GetFeature(report);
+            GetFeature(report);
             return Tf260Reports.ParseUartDcdRiStatus(report);
         }
     }
@@ -204,7 +227,7 @@ public sealed partial class Ft260Uart : IFt260Uart
             }
 
             byte[] report = stream.Read();
-            if (report.Length == 0 || !Ft260ReportProtocol.IsKnownReportId(report[0]))
+            if (report.Length == 0 || !Tf260Reports.IsKnownReportId(report[0]))
                 throw new Ft260Exception("The FT260 returned an unknown or empty HID report.");
             return report;
         }
@@ -258,7 +281,7 @@ public sealed partial class Ft260Uart : IFt260Uart
 
     private void ApplyUartConfiguration(Ft260UartConfiguration configuration)
     {
-        _stream!.SetFeature(Tf260Reports.CreateConfigureUartReport(
+        SetFeature(Tf260Reports.CreateConfigureUartReport(
             configuration.FlowControl,
             configuration.BaudRate,
             configuration.DataBits,

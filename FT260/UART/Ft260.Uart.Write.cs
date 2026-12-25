@@ -38,7 +38,7 @@ public sealed partial class Ft260Uart
         lock (_sync)
         {
             EnsureUartOpen();
-            _stream!.SetFeature(Tf260Reports.CreateSetUartBreakingReport(enabled));
+            SetFeature(Tf260Reports.CreateSetUartBreakingReport(enabled));
         }
     }
 

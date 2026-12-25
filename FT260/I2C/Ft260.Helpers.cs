@@ -12,8 +12,8 @@ public sealed partial class Ft260
 
         GetSystemStatus();
 
-        _stream!.SetFeature(Tf260Reports.CreateSetSystemClockReport(Ft260SystemClock.Mhz24));
-        _stream!.SetFeature(Tf260Reports.CreateSetI2cModeReport(true));
+        SetFeature(Tf260Reports.CreateSetSystemClockReport(Ft260SystemClock.Mhz24));
+        SetFeature(Tf260Reports.CreateSetI2cModeReport(true));
         ResetI2c();
         SetI2cClock(InitialI2cClockKhz);
     }

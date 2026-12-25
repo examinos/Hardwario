@@ -2,6 +2,8 @@
 {
     public static partial class Tf260Reports
     {
+        public const int MaximumUartDataLength = 60;
+
         /// <summary>Creates an E0 Get UART Settings feature-input report (AN_394 section 4.6.1).</summary>
         public static byte[] CreateUartSettingsReport() =>
             [0xE0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -28,7 +30,6 @@
             ArgumentOutOfRangeException.ThrowIfGreaterThan(data.Length, 60);
 
             int payloadSize = (data.Length + 3) & ~3;
-
             byte[] report = new byte[2 + payloadSize];
 
             report[0] = (byte)(0xF0 + payloadSize / 4 - 1);
@@ -51,6 +52,21 @@
 
 
 
+        /// <summary>Parses the B1 UART interrupt input report (AN_394 section 4.8).</summary>
+        public static Ft260UartInterruptStatus ParseUartInterruptStatus(byte[] report) =>
+            ValidateReport(report, 0xB1, 3)
+                ? new(
+                    (report[1] & 0x01) != 0,
+                    (report[2] & 0x01) != 0,
+                    (report[2] & 0x02) != 0,
+                    (report[2] & 0x04) != 0,
+                    (report[2] & 0x08) != 0,
+                    report[1],
+                    report[2])
+                : throw InvalidReport("Invalid UART interrupt report.");
+
+
+
         /// <summary>Creates an E2 Get DCD and RI Status feature-input report (AN_394 section 4.6.4).</summary>
         public static byte[] CreateUartDcdRiStatusReport() =>
             [0xE2, 0];
@@ -61,5 +77,7 @@
             ValidateReport(report, 0xE2, 2)
                 ? (Ft260UartDcdRiStatus)(report[1] & 0x03)
                 : throw InvalidReport("Invalid UART DCD/RI Status report.");
+
+
     }
 }

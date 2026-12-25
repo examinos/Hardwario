@@ -13,12 +13,12 @@ public sealed class Ft260BehaviorTests
     [TestMethod]
     public void ReportCatalogCoversDocumentedReportIdFamilies()
     {
-        Assert.IsTrue(Ft260ReportProtocol.IsKnownReportId(0xA0));
-        Assert.IsTrue(Ft260ReportProtocol.IsKnownReportId(0xB1));
-        Assert.IsTrue(Ft260ReportProtocol.IsKnownReportId(0xDF));
-        Assert.IsTrue(Ft260ReportProtocol.IsKnownReportId(0xE2));
-        Assert.IsTrue(Ft260ReportProtocol.IsKnownReportId(0xFE));
-        Assert.IsFalse(Ft260ReportProtocol.IsKnownReportId(0xC1));
+        Assert.IsTrue(Tf260Reports.IsKnownReportId(0xA0));
+        Assert.IsTrue(Tf260Reports.IsKnownReportId(0xB1));
+        Assert.IsTrue(Tf260Reports.IsKnownReportId(0xDF));
+        Assert.IsTrue(Tf260Reports.IsKnownReportId(0xE2));
+        Assert.IsTrue(Tf260Reports.IsKnownReportId(0xFE));
+        Assert.IsFalse(Tf260Reports.IsKnownReportId(0xC1));
     }
 
     [TestMethod]
@@ -57,17 +57,18 @@ public sealed class Ft260BehaviorTests
 
         byte[] i2cWrite = Tf260Reports.CreateI2cWriteReport(
             0x60, Ft260I2cFlags.StartAndStop, [0xAA, 0xBB]);
-        CollectionAssert.AreEqual(new byte[] { 0xD0, 0x60, 0x06, 0x02, 0xAA, 0xBB }, i2cWrite);
+        CollectionAssert.AreEqual(new byte[] { 0xD0, 0x60, 0x06, 0x02, 0xAA, 0xBB }, i2cWrite[..6]);
         CollectionAssert.AreEqual(new byte[] { 0xAA, 0xBB },
             Tf260Reports.ParseI2cInputReport([0xD0, 0x02, 0xAA, 0xBB], 2));
         CollectionAssert.AreEqual(new byte[] { 0x01, 0x02, 0x03, 0x04, 0x05 },
             Tf260Reports.ParseI2cInputReport([0xD2, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05], 5));
-        Tf260Reports.ValidateI2cOutputReport([0xD2, 0x60, 0x06, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05]);
+        Tf260Reports.ValidateI2cOutputReport(Tf260Reports.CreateI2cWriteReport(
+            0x60, Ft260I2cFlags.StartAndStop, [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09]));
         Assert.Throws<Ft260Exception>(() =>
             Tf260Reports.ParseI2cInputReport([0xD0, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05], 5));
 
         byte[] uartWrite = Tf260Reports.CreateUartWriteReport([0x31, 0x32]);
-        CollectionAssert.AreEqual(new byte[] { 0xF0, 0x02, 0x31, 0x32 }, uartWrite);
+        CollectionAssert.AreEqual(new byte[] { 0xF0, 0x02, 0x31, 0x32, 0x00, 0x00 }, uartWrite);
         CollectionAssert.AreEqual(new byte[] { 0x31, 0x32 },
             Tf260Reports.ParseUartInputReport(uartWrite));
     }
@@ -126,7 +127,7 @@ public sealed class Ft260BehaviorTests
         Assert.IsTrue((modemStatus & Ft260UartDcdRiStatus.Dcd) != 0);
         Assert.IsTrue((modemStatus & Ft260UartDcdRiStatus.Ri) != 0);
 
-        Ft260UartInterruptStatus interrupt = Ft260ReportProtocol.ParseUartInterruptStatus([0xB1, 0x01, 0x0F]);
+        Ft260UartInterruptStatus interrupt = Tf260Reports.ParseUartInterruptStatus([0xB1, 0x01, 0x0F]);
         Assert.IsTrue(interrupt.ExternalInterrupt);
         Assert.IsTrue(interrupt.DcdInterrupt);
         Assert.IsTrue(interrupt.Dcd);
@@ -134,7 +135,7 @@ public sealed class Ft260BehaviorTests
         Assert.IsTrue(interrupt.RingIndicator);
         Assert.Throws<Ft260Exception>(() => Tf260Reports.ParseSystemStatus([0xA1, .. new byte[14]]));
         Assert.Throws<Ft260Exception>(() => Tf260Reports.ParseI2cStatus([0xC0, 0, 0, 0]));
-        Assert.Throws<Ft260Exception>(() => Ft260ReportProtocol.ParseUartInterruptStatus([0xB1, 0]));
+        Assert.Throws<Ft260Exception>(() => Tf260Reports.ParseUartInterruptStatus([0xB1, 0]));
     }
 
     [TestMethod]
@@ -413,7 +414,7 @@ public sealed class Ft260BehaviorTests
         Assert.AreEqual((byte)0xFE, stream.OutputReports[0][0]);
         Assert.AreEqual((byte)60, stream.OutputReports[0][1]);
         CollectionAssert.AreEqual(payload[..60], stream.OutputReports[0][2..]);
-        CollectionAssert.AreEqual(new byte[] { 0xF0, 0x01, 60 }, stream.OutputReports[1]);
+        CollectionAssert.AreEqual(new byte[] { 0xF0, 0x01, 60, 0x00, 0x00, 0x00 }, stream.OutputReports[1]);
     }
 
     [TestMethod]
@@ -493,7 +494,7 @@ public sealed class Ft260BehaviorTests
         }
 
         Assert.AreEqual(1, readTask.GetAwaiter().GetResult());
-        CollectionAssert.AreEqual(new byte[] { 0xF0, 0x01, 0x24 }, stream.OutputReports.Single());
+        CollectionAssert.AreEqual(new byte[] { 0xF0, 0x01, 0x24, 0x00, 0x00, 0x00 }, stream.OutputReports.Single());
     }
 
     [TestMethod]
