@@ -1,8 +1,22 @@
+using FT260.Reports;
+
 namespace FT260;
 
 public sealed partial class Ft260
 {
     private const byte GpioHMask = 0x80;
+
+    /// <summary>Reads and decodes B0 GPIO values and directions.</summary>
+    public Ft260GpioState GetGpioState()
+    {
+        lock (_sync)
+        {
+            EnsureOpen();
+            byte[] report = Tf260Reports.CreateGpioReadReport();
+            _stream!.GetFeature(report);
+            return Tf260Reports.ParseGpioState(report);
+        }
+    }
 
     /// <summary>
     /// Reads the Hardwario Bridge status LED output, connected to GPIOH.
@@ -18,7 +32,7 @@ public sealed partial class Ft260
     public bool GetBridgeLed()
     {
         Ft260GpioState gpio = GetGpioState();
-        return (gpio.GpioAToHValues & GpioHMask) != 0;
+        return (((byte)gpio.ExtendedValues & GpioHMask) != 0);
     }
 
     /// <summary>
@@ -38,14 +52,17 @@ public sealed partial class Ft260
         {
             Ft260GpioState gpio = GetGpioState();
             byte gpioValues = enabled
-                ? (byte)(gpio.GpioAToHValues | GpioHMask)
-                : (byte)(gpio.GpioAToHValues & ~GpioHMask);
+                ? (byte)((byte)gpio.ExtendedValues | GpioHMask)
+                : (byte)((byte)gpio.ExtendedValues & ~GpioHMask);
             Ft260GpioState updatedGpio = gpio with
             {
-                GpioAToHValues = gpioValues,
-                GpioAToHDirections = (byte)(gpio.GpioAToHDirections | GpioHMask)
+                ExtendedValues = (Ft260GpioEx)gpioValues,
+                ExtendedDirections = (Ft260GpioEx)((byte)gpio.ExtendedDirections | GpioHMask)
             };
-            SetFeatureReport(Ft260ReportProtocol.BuildGpioReport(updatedGpio));
+
+            byte[] report = Tf260Reports.CreateGpioWriteReport(updatedGpio);
+            EnsureOpen();
+            _stream!.SetFeature(report);
         }
     }
 }

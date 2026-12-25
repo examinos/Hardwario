@@ -174,18 +174,6 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c
         SetSystemRequest(Ft260SystemRequest.SetI2cClockSpeed, parameters);
     }
 
-    /// <summary>Reads and decodes B0 GPIO values and directions.</summary>
-    public Ft260GpioState GetGpioState()
-    {
-        lock (_sync)
-        {
-            EnsureOpen();
-            byte[] report = Ft260ReportProtocol.CreateGpioReport();
-            _stream!.GetFeature(report);
-            return Ft260ReportProtocol.ParseGpioState(report);
-        }
-    }
-
     /// <summary>Sends a raw A1 or B0 feature output report on the I2C HID interface.</summary>
     public void SetFeatureReport(ReadOnlySpan<byte> report)
     {

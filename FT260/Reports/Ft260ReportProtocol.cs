@@ -199,32 +199,6 @@ public static class Ft260ReportProtocol
         return new Ft260UartModemStatus((report[1] & 0x01) != 0, (report[1] & 0x02) != 0, report[1]);
     }
 
-    /// <summary>Creates a feature-input buffer for B0 GPIO Read Request (AN_394 section 4.7.2).</summary>
-    public static byte[] CreateGpioReport() => CreateFeatureInputReport(Ft260ReportId.Gpio);
-
-    /// <summary>Builds a B0 GPIO Write Request (AN_394 section 4.7.1), preserving the report's reserved bytes.</summary>
-    public static byte[] BuildGpioReport(Ft260GpioState state)
-    {
-        ArgumentNullException.ThrowIfNull(state);
-        ArgumentNullException.ThrowIfNull(state.RawReport);
-        if (state.RawReport.Length != HidReportSize || state.RawReport[0] != (byte)Ft260ReportId.Gpio)
-            throw InvalidReport("Expected a 64-byte B0 GPIO report as the source for the output report.");
-
-        byte[] report = state.RawReport.ToArray();
-        report[1] = state.Gpio0To5Values;
-        report[2] = state.Gpio0To5Directions;
-        report[3] = state.GpioAToHValues;
-        report[4] = state.GpioAToHDirections;
-        return report;
-    }
-
-    /// <summary>Decodes B0 GPIO Read Request values and directions (AN_394 section 4.7.2).</summary>
-    public static Ft260GpioState ParseGpioState(ReadOnlySpan<byte> report)
-    {
-        ValidateReport(report, Ft260ReportId.Gpio, 5);
-        return new Ft260GpioState(report[1], report[2], report[3], report[4], report.ToArray());
-    }
-
     /// <summary>Decodes the B1 Interrupt Report (AN_394 section 4.8) and preserves its raw bytes.</summary>
     public static Ft260UartInterruptStatus ParseUartInterruptStatus(ReadOnlySpan<byte> report)
     {

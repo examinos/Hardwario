@@ -39,7 +39,7 @@ public sealed class Ft260BehaviorTests
         Assert.AreEqual((byte)2, chipVersion.MinorVersion);
         Assert.AreEqual((byte)0, chipVersion.MajorVersion);
         Assert.AreEqual(Ft260SystemClock.Mhz24, systemStatus.Clock);
-        Assert.AreEqual((byte)0x80, (byte)(gpioState.GpioAToHValues & 0x80));
+        Assert.AreEqual(Ft260GpioEx.GpioH, gpioState.ExtendedValues);
         Assert.AreEqual((ushort)100, i2cStatus.ClockKhz);
         CollectionAssert.AreEqual(new byte[] { 0xA0, 0xA1, 0xB0, 0xC0 }, stream.FeatureRequestIds.ToArray());
     }
@@ -102,14 +102,16 @@ public sealed class Ft260BehaviorTests
         Assert.AreEqual(Ft260InterruptLevelDuration.FiveMilliseconds, systemStatus.InterruptLevelDuration);
         Assert.IsTrue(systemStatus.PowerSavingEnabled);
 
-        byte[] gpio = [0xB0, 0x01, 0x02, 0x80, 0x80, .. new byte[59]];
-        Ft260GpioState gpioState = Ft260ReportProtocol.ParseGpioState(gpio);
-        Assert.AreEqual((byte)0x80, gpioState.GpioAToHValues);
-        Assert.AreEqual((byte)0x80, gpioState.GpioAToHDirections);
-        byte[] gpioOutput = Ft260ReportProtocol.BuildGpioReport(gpioState with { GpioAToHValues = 0x81 });
-        Assert.AreEqual(64, gpioOutput.Length);
+        byte[] gpio = [0xB0, 0x01, 0x02, 0x80, 0x80];
+        Ft260GpioState gpioState = Tf260Reports.ParseGpioState(gpio);
+        Assert.AreEqual(Ft260GpioEx.GpioH, gpioState.ExtendedValues);
+        Assert.AreEqual(Ft260GpioEx.GpioH, gpioState.ExtendedDirections);
+        byte[] gpioOutput = Tf260Reports.CreateGpioWriteReport(gpioState with
+        {
+            ExtendedValues = Ft260GpioEx.GpioH | Ft260GpioEx.GpioA
+        });
+        Assert.AreEqual(5, gpioOutput.Length);
         Assert.AreEqual((byte)0x81, gpioOutput[3]);
-        CollectionAssert.AreEqual(gpio[5..], gpioOutput[5..]);
 
         byte[] i2c = [0xC0, 0x61, 0x64, 0x00, 0x00];
         Ft260I2cStatus i2cStatus = Ft260ReportProtocol.ParseI2cStatus(i2c);
