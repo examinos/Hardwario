@@ -117,10 +117,10 @@ public sealed class Ft260BehaviorTests
         Assert.AreEqual((ushort)100, i2cStatus.ClockKhz);
 
         byte[] uart = [0xE0, 0x04, 0x80, 0x25, 0x00, 0x00, 0x08, 0x02, 0x00, 0x01];
-        Ft260UartStatus uartStatus = Ft260ReportProtocol.ParseUartStatus(uart);
+        Ft260UartSettings uartStatus = Tf260Reports.ParseUartSettings(uart);
         Assert.AreEqual((uint)9600, uartStatus.BaudRate);
         Assert.AreEqual(Ft260UartParity.Even, uartStatus.Parity);
-        Assert.IsTrue(uartStatus.BreakEnabled);
+        Assert.IsTrue(uartStatus.Breaking);
 
         Ft260UartDcdRiStatus modemStatus = Tf260Reports.ParseUartDcdRiStatus([0xE2, 0x03]);
         Assert.IsTrue((modemStatus & Ft260UartDcdRiStatus.Dcd) != 0);

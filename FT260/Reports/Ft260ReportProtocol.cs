@@ -121,29 +121,6 @@ public static class Ft260ReportProtocol
         ValidateI2cDataOutputReport(report);
     }
 
-    /// <summary>Creates a feature-input buffer for E0 Get UART Settings (AN_394 section 4.6.1).</summary>
-    public static byte[] CreateUartStatusReport() => CreateFeatureInputReport(Ft260ReportId.UartStatus);
-
-    /// <summary>Decodes E0 Get UART Settings (AN_394 section 4.6.1), bytes 1 through 9.</summary>
-    public static Ft260UartStatus ParseUartStatus(ReadOnlySpan<byte> report)
-    {
-        ValidateReport(report, Ft260ReportId.UartStatus, 10);
-        if (report[1] > (byte)Ft260UartFlowControl.NoFlowControl)
-            throw InvalidReport($"Unsupported UART mode value {report[1]}.");
-        if (!Enum.IsDefined((Ft260UartDataBits)report[6]) || !Enum.IsDefined((Ft260UartParity)report[7]) ||
-            !Enum.IsDefined((Ft260UartStopBits)report[8]) || report[9] > 1)
-            throw InvalidReport("UART status contains an unsupported frame setting.");
-
-        return new Ft260UartStatus(
-            (Ft260UartFlowControl)report[1],
-            BinaryPrimitives.ReadUInt32LittleEndian(report.Slice(2, 4)),
-            (Ft260UartDataBits)report[6],
-            (Ft260UartParity)report[7],
-            (Ft260UartStopBits)report[8],
-            report[9] != 0,
-            report.ToArray());
-    }
-
     /// <summary>Parses F0-FE UART Input Reports (AN_394 section 4.6.3), validating the payload capacity.</summary>
     public static byte[] ParseUartDataReport(ReadOnlySpan<byte> report)
     {

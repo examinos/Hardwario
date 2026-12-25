@@ -28,7 +28,7 @@ public interface IFt260Uart : IDisposable
     Ft260SystemStatus GetSystemStatus();
 
     /// <summary>Reads the decoded UART configuration from feature report E0.</summary>
-    Ft260UartStatus GetUartStatus();
+    Ft260UartSettings GetUartStatus();
 
     /// <summary>Reads the DCD and ring-indicator state from feature report E2.</summary>
     Ft260UartDcdRiStatus GetModemStatus();

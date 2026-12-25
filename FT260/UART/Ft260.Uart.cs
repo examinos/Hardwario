@@ -167,14 +167,14 @@ public sealed partial class Ft260Uart : IFt260Uart
     }
 
     /// <summary>Reads and decodes the E0 UART settings feature report.</summary>
-    public Ft260UartStatus GetUartStatus()
+    public Ft260UartSettings GetUartStatus()
     {
         lock (_sync)
         {
             EnsureUartOpen();
-            byte[] report = Ft260ReportProtocol.CreateUartStatusReport();
+            byte[] report = Tf260Reports.CreateUartSettingsReport();
             _stream!.GetFeature(report);
-            return Ft260ReportProtocol.ParseUartStatus(report);
+            return Tf260Reports.ParseUartSettings(report);
         }
     }
 
