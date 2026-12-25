@@ -24,21 +24,6 @@ public static class Ft260ReportProtocol
 
 
 
-    /// <summary>Builds A1 requests from AN_394 sections 4.4.3-4.4.24 into a zero-padded 64-byte report.</summary>
-    public static byte[] BuildSystemRequest(Ft260SystemRequest request, ReadOnlySpan<byte> parameters)
-    {
-        if (!Enum.IsDefined(request))
-            throw new ArgumentOutOfRangeException(nameof(request), request, "Unknown catalogued FT260 system request.");
-        if (parameters.Length > HidReportSize - 2)
-            throw new ArgumentOutOfRangeException(nameof(parameters));
-
-        byte[] report = new byte[HidReportSize];
-        report[0] = (byte)Ft260ReportId.SystemStatus;
-        report[1] = (byte)request;
-        parameters.CopyTo(report.AsSpan(2));
-        return report;
-    }
-
     /// <summary>Creates a feature-input buffer for C0 Get I2C Status (AN_394 section 4.5.1).</summary>
     public static byte[] CreateI2cStatusReport() => CreateFeatureInputReport(Ft260ReportId.I2cStatus);
 

@@ -1,4 +1,5 @@
 using HidSharp;
+using FT260.Reports;
 
 namespace FT260;
 
@@ -37,10 +38,7 @@ public sealed partial class Ft260Uart
         lock (_sync)
         {
             EnsureUartOpen();
-            Span<byte> parameters = stackalloc byte[] { enabled ? (byte)1 : (byte)0 };
-            _stream!.SetFeature(Ft260ReportProtocol.BuildSystemRequest(
-                Ft260SystemRequest.SetUartBreaking,
-                parameters));
+            _stream!.SetFeature(Tf260Reports.CreateSetUartBreakingReport(enabled));
         }
     }
 

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using HidSharp;
+using FT260.Reports;
 
 namespace FT260;
 
@@ -11,16 +12,10 @@ public sealed partial class Ft260
 
         GetSystemStatus();
 
-        SetSystemFeature(Ft260SystemRequest.SetSystemClock, 0x02);
-        SetSystemFeature(Ft260SystemRequest.SetI2cMode, 0x01);
+        _stream!.SetFeature(Tf260Reports.CreateSetSystemClockReport(Ft260SystemClock.Mhz24));
+        _stream!.SetFeature(Tf260Reports.CreateSetI2cModeReport(true));
         ResetI2c();
         SetI2cClock(InitialI2cClockKhz);
-    }
-
-    private void SetSystemFeature(Ft260SystemRequest request, byte value)
-    {
-        Span<byte> parameters = stackalloc byte[] { value };
-        _stream!.SetFeature(Ft260ReportProtocol.BuildSystemRequest(request, parameters));
     }
 
     private static Ft260I2cFlags GetI2cWriteCondition(bool start, bool stop)

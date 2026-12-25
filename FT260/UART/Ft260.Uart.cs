@@ -138,18 +138,6 @@ public sealed partial class Ft260Uart : IFt260Uart
         }
     }
 
-    /// <summary>Sends a documented A1 System Setting request on the UART HID interface.</summary>
-    public void SetSystemRequest(Ft260SystemRequest request, ReadOnlySpan<byte> parameters)
-    {
-        byte[] report = Ft260ReportProtocol.BuildSystemRequest(request, parameters);
-        lock (_writeSync)
-        lock (_sync)
-        {
-            EnsureUartOpen();
-            _stream!.SetFeature(report);
-        }
-    }
-
     /// <summary>Sets the UART mode using the A1 request 0x03 described in AN_394 §4.4.5.</summary>
     /// <param name="mode">Disabled (UART pins become GPIO), RTS/CTS, DTR/DSR, XON/XOFF, or no flow control.</param>
     public void SetMode(Ft260UartFlowControl mode)
@@ -161,8 +149,7 @@ public sealed partial class Ft260Uart : IFt260Uart
         lock (_sync)
         {
             EnsureUartOpen();
-            Span<byte> parameters = stackalloc byte[] { (byte)mode };
-            _stream!.SetFeature(Ft260ReportProtocol.BuildSystemRequest(Ft260SystemRequest.SetUartMode, parameters));
+            _stream!.SetFeature(Tf260Reports.CreateSetUartModeReport(mode));
             _configuration = _configuration with { FlowControl = mode };
         }
     }
@@ -271,14 +258,13 @@ public sealed partial class Ft260Uart : IFt260Uart
 
     private void ApplyUartConfiguration(Ft260UartConfiguration configuration)
     {
-        Span<byte> parameters = stackalloc byte[9];
-        parameters[0] = (byte)configuration.FlowControl;
-        BinaryPrimitives.WriteUInt32LittleEndian(parameters.Slice(1, sizeof(uint)), configuration.BaudRate);
-        parameters[5] = (byte)configuration.DataBits;
-        parameters[6] = (byte)configuration.Parity;
-        parameters[7] = (byte)configuration.StopBits;
-        parameters[8] = 0;
-        _stream!.SetFeature(Ft260ReportProtocol.BuildSystemRequest(Ft260SystemRequest.ConfigureUart, parameters));
+        _stream!.SetFeature(Tf260Reports.CreateConfigureUartReport(
+            configuration.FlowControl,
+            configuration.BaudRate,
+            configuration.DataBits,
+            configuration.Parity,
+            configuration.StopBits,
+            false));
     }
 
     private static void ValidateUartConfiguration(Ft260UartConfiguration configuration)

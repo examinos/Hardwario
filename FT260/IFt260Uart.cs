@@ -24,9 +24,6 @@ public interface IFt260Uart : IDisposable
     /// <summary>Sends a raw feature output report.</summary>
     void SetFeatureReport(ReadOnlySpan<byte> report);
 
-    /// <summary>Sends a documented A1 System Setting request.</summary>
-    void SetSystemRequest(Ft260SystemRequest request, ReadOnlySpan<byte> parameters);
-
     /// <summary>Reads the decoded system status from feature report A1.</summary>
     Ft260SystemStatus GetSystemStatus();
 

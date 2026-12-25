@@ -47,11 +47,9 @@ public sealed class Ft260BehaviorTests
     [TestMethod]
     public void LowLevelReportBuildersAndParsersUseDocumentedFields()
     {
-        byte[] command = Ft260ReportProtocol.BuildSystemRequest(
-            Ft260SystemRequest.SetUartMode,
-            [(byte)Ft260UartFlowControl.XonXoff]);
-        Assert.AreEqual(64, command.Length);
-        CollectionAssert.AreEqual(new byte[] { 0xA1, 0x03, 0x03, 0x00 }, command[..4]);
+        byte[] command = Tf260Reports.CreateSetUartModeReport(Ft260UartFlowControl.XonXoff);
+        Assert.AreEqual(3, command.Length);
+        CollectionAssert.AreEqual(new byte[] { 0xA1, 0x03, 0x03 }, command);
 
         byte[] i2cRequest = Ft260ReportProtocol.BuildI2cReadRequest(
             0x60, 0x1234, Ft260I2cFlags.RepeatedStartAndStop);
@@ -140,7 +138,7 @@ public sealed class Ft260BehaviorTests
     }
 
     [TestMethod]
-    public void I2cDriverReadsSystemStatusAndSendsA1Requests()
+    public void I2cDriverReadsSystemStatus()
     {
         var stream = new FakeHidStream();
         byte[] system = new byte[64];
@@ -152,13 +150,10 @@ public sealed class Ft260BehaviorTests
         using var driver = CreateDriver(stream);
 
         Ft260SystemStatus status = driver.GetSystemStatus();
-        driver.SetSystemRequest(Ft260SystemRequest.SetUartMode, [(byte)Ft260UartFlowControl.NoFlowControl]);
 
         Assert.IsTrue(status.Ready);
         Assert.IsTrue(status.I2cEnabled);
         Assert.AreEqual(Ft260UartFlowControl.NoFlowControl, status.UartMode);
-        Assert.AreEqual(64, stream.FeatureReports.Single().Length);
-        CollectionAssert.AreEqual(new byte[] { 0xA1, 0x03, 0x04, 0x00 }, stream.FeatureReports.Single()[..4]);
     }
 
     [TestMethod]
@@ -177,7 +172,7 @@ public sealed class Ft260BehaviorTests
         stream.InputReports.Enqueue([0xB1, 0x01, 0x0F]);
         stream.InputReports.Enqueue([0xF0, 0x01, 0x42]);
         using var driver = CreateUartDriver(stream);
-        driver.SetSystemRequest(Ft260SystemRequest.SetUartMode, [(byte)Ft260UartFlowControl.XonXoff]);
+        driver.SetMode(Ft260UartFlowControl.XonXoff);
 
         Assert.AreEqual(Ft260UartFlowControl.NoFlowControl, driver.GetSystemStatus().UartMode);
         Assert.AreEqual((uint)9600, driver.GetUartStatus().BaudRate);

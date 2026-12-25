@@ -152,26 +152,25 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c
         }
     }
 
-    /// <summary>Sends a documented A1 System Setting request on the I2C HID interface.</summary>
-    public void SetSystemRequest(Ft260SystemRequest request, ReadOnlySpan<byte> parameters)
+    public void ResetI2c()
     {
-        byte[] report = Ft260ReportProtocol.BuildSystemRequest(request, parameters);
         lock (_sync)
         {
             EnsureOpen();
-            _stream!.SetFeature(report);
+            _stream!.SetFeature(Tf260Reports.CreateI2cResetReport());
         }
     }
-
-    public void ResetI2c() => SetSystemRequest(Ft260SystemRequest.ResetI2c, []);
 
     public void SetI2cClock(int clockKhz)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(clockKhz, 60);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(clockKhz, 3400);
 
-        byte[] parameters = [(byte)(clockKhz & 0xff), (byte)(clockKhz >> 8)];
-        SetSystemRequest(Ft260SystemRequest.SetI2cClockSpeed, parameters);
+        lock (_sync)
+        {
+            EnsureOpen();
+            _stream!.SetFeature(Tf260Reports.CreateSetI2cClockSpeedReport((ushort)clockKhz));
+        }
     }
 
     /// <summary>Sends a raw A1 or B0 feature output report on the I2C HID interface.</summary>
