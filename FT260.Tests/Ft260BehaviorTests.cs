@@ -69,7 +69,7 @@ public sealed class Ft260BehaviorTests
         byte[] uartWrite = Tf260Reports.CreateUartWriteReport([0x31, 0x32]);
         CollectionAssert.AreEqual(new byte[] { 0xF0, 0x02, 0x31, 0x32 }, uartWrite);
         CollectionAssert.AreEqual(new byte[] { 0x31, 0x32 },
-            Ft260ReportProtocol.ParseUartDataReport(uartWrite));
+            Tf260Reports.ParseUartInputReport(uartWrite));
     }
 
     [TestMethod]

@@ -1,4 +1,5 @@
 using HidSharp;
+using FT260.Reports;
 
 namespace FT260;
 
@@ -91,7 +92,7 @@ public sealed partial class Ft260Uart
 
             try
             {
-                _bufferedReadData = Ft260ReportProtocol.ParseUartDataReport(inputReport);
+                _bufferedReadData = Tf260Reports.ParseUartInputReport(inputReport);
             }
             catch (Ft260Exception exception)
             {

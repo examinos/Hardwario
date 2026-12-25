@@ -215,7 +215,7 @@ public sealed partial class Ft260Uart : IFt260Uart
     {
         try
         {
-            _ = Ft260ReportProtocol.ParseUartDataReport(report);
+            _ = Tf260Reports.ParseUartInputReport(report.ToArray());
         }
         catch (Ft260Exception exception)
         {

@@ -121,23 +121,6 @@ public static class Ft260ReportProtocol
         ValidateI2cDataOutputReport(report);
     }
 
-    /// <summary>Parses F0-FE UART Input Reports (AN_394 section 4.6.3), validating the payload capacity.</summary>
-    public static byte[] ParseUartDataReport(ReadOnlySpan<byte> report)
-    {
-        if (report.Length < 2)
-            throw InvalidReport("UART report is shorter than its header.");
-
-        int length = report[1];
-        int reportCapacity = (report[0] - (byte)Ft260ReportId.UartDataFirst + 1) * 4;
-        if (report[0] < (byte)Ft260ReportId.UartDataFirst || report[0] > (byte)Ft260ReportId.UartDataLast ||
-            length is < 1 or > MaximumUartDataLength || length > reportCapacity || report.Length < length + 2)
-        {
-            throw InvalidReport($"Invalid UART report ID 0x{report[0]:X2} or payload length {length}.");
-        }
-
-        return report.Slice(2, length).ToArray();
-    }
-
     /// <summary>Decodes the B1 Interrupt Report (AN_394 section 4.8) and preserves its raw bytes.</summary>
     public static Ft260UartInterruptStatus ParseUartInterruptStatus(ReadOnlySpan<byte> report)
     {
