@@ -66,7 +66,7 @@ public sealed class Ft260BehaviorTests
         Assert.Throws<Ft260Exception>(() =>
             Ft260ReportProtocol.ParseI2cDataReport([0xD0, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05], 5));
 
-        byte[] uartWrite = Ft260ReportProtocol.BuildUartDataReport([0x31, 0x32]);
+        byte[] uartWrite = Tf260Reports.CreateUartWriteReport([0x31, 0x32]);
         CollectionAssert.AreEqual(new byte[] { 0xF0, 0x02, 0x31, 0x32 }, uartWrite);
         CollectionAssert.AreEqual(new byte[] { 0x31, 0x32 },
             Ft260ReportProtocol.ParseUartDataReport(uartWrite));
@@ -122,9 +122,9 @@ public sealed class Ft260BehaviorTests
         Assert.AreEqual(Ft260UartParity.Even, uartStatus.Parity);
         Assert.IsTrue(uartStatus.BreakEnabled);
 
-        Ft260UartModemStatus modem = Ft260ReportProtocol.ParseUartModemStatus([0xE2, 0x03]);
-        Assert.IsTrue(modem.Dcd);
-        Assert.IsTrue(modem.RingIndicator);
+        Ft260UartDcdRiStatus modemStatus = Tf260Reports.ParseUartDcdRiStatus([0xE2, 0x03]);
+        Assert.IsTrue((modemStatus & Ft260UartDcdRiStatus.Dcd) != 0);
+        Assert.IsTrue((modemStatus & Ft260UartDcdRiStatus.Ri) != 0);
 
         Ft260UartInterruptStatus interrupt = Ft260ReportProtocol.ParseUartInterruptStatus([0xB1, 0x01, 0x0F]);
         Assert.IsTrue(interrupt.ExternalInterrupt);
@@ -176,9 +176,9 @@ public sealed class Ft260BehaviorTests
 
         Assert.AreEqual(Ft260UartFlowControl.NoFlowControl, driver.GetSystemStatus().UartMode);
         Assert.AreEqual((uint)9600, driver.GetUartStatus().BaudRate);
-        Ft260UartModemStatus modemStatus = driver.GetModemStatus();
-        Assert.IsTrue(modemStatus.Dcd);
-        Assert.IsTrue(modemStatus.RingIndicator);
+        Ft260UartDcdRiStatus modemStatus = driver.GetModemStatus();
+        Assert.IsTrue((modemStatus & Ft260UartDcdRiStatus.Dcd) != 0);
+        Assert.IsTrue((modemStatus & Ft260UartDcdRiStatus.Ri) != 0);
         CollectionAssert.AreEqual(new byte[] { 0xA1, 0xE0, 0xE2 }, stream.FeatureRequestIds.ToArray());
         CollectionAssert.AreEqual(new byte[] { 0xA1, 0x03, 0x03, 0x00 }, stream.FeatureReports.Single()[..4]);
         Assert.AreEqual(1, driver.Read(new byte[1]));

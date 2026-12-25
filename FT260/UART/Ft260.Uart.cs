@@ -179,14 +179,14 @@ public sealed partial class Ft260Uart : IFt260Uart
     }
 
     /// <summary>Reads and decodes the E2 DCD and ring-indicator feature report.</summary>
-    public Ft260UartModemStatus GetModemStatus()
+    public Ft260UartDcdRiStatus GetModemStatus()
     {
         lock (_sync)
         {
             EnsureUartOpen();
-            byte[] report = Ft260ReportProtocol.CreateUartModemStatusReport();
+            byte[] report = Tf260Reports.CreateUartDcdRiStatusReport();
             _stream!.GetFeature(report);
-            return Ft260ReportProtocol.ParseUartModemStatus(report);
+            return Tf260Reports.ParseUartDcdRiStatus(report);
         }
     }
 

@@ -31,7 +31,7 @@ public interface IFt260Uart : IDisposable
     Ft260UartStatus GetUartStatus();
 
     /// <summary>Reads the DCD and ring-indicator state from feature report E2.</summary>
-    Ft260UartModemStatus GetModemStatus();
+    Ft260UartDcdRiStatus GetModemStatus();
 
     /// <summary>Reads the next raw input report.</summary>
     byte[] ReadRawReport();

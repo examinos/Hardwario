@@ -24,7 +24,7 @@ public sealed partial class Ft260Uart
             while (dataOffset < data.Length)
             {
                 int chunkLength = Math.Min(MaximumPayloadLength, data.Length - dataOffset);
-                byte[] report = Ft260ReportProtocol.BuildUartDataReport(data.Slice(dataOffset, chunkLength));
+                byte[] report = Tf260Reports.CreateUartWriteReport(data.Slice(dataOffset, chunkLength));
                 stream.Write(report, 0, report.Length);
                 dataOffset += chunkLength;
             }

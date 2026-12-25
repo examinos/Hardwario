@@ -144,19 +144,6 @@ public static class Ft260ReportProtocol
             report.ToArray());
     }
 
-    /// <summary>Builds F0-FE UART Write Request data (AN_394 section 4.6.2) using one grouped method.</summary>
-    public static byte[] BuildUartDataReport(ReadOnlySpan<byte> payload)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(payload.Length);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(payload.Length, MaximumUartDataLength);
-
-        byte[] report = new byte[payload.Length + 2];
-        report[0] = (byte)((byte)Ft260ReportId.UartDataFirst + (payload.Length - 1) / 4);
-        report[1] = checked((byte)payload.Length);
-        payload.CopyTo(report.AsSpan(2));
-        return report;
-    }
-
     /// <summary>Parses F0-FE UART Input Reports (AN_394 section 4.6.3), validating the payload capacity.</summary>
     public static byte[] ParseUartDataReport(ReadOnlySpan<byte> report)
     {
@@ -172,16 +159,6 @@ public static class Ft260ReportProtocol
         }
 
         return report.Slice(2, length).ToArray();
-    }
-
-    /// <summary>Creates a feature-input buffer for E2 Get DCD &amp; RI Status (AN_394 section 4.6.4).</summary>
-    public static byte[] CreateUartModemStatusReport() => CreateFeatureInputReport(Ft260ReportId.UartRiDcdStatus);
-
-    /// <summary>Decodes E2 Get DCD &amp; RI Status (AN_394 section 4.6.4).</summary>
-    public static Ft260UartModemStatus ParseUartModemStatus(ReadOnlySpan<byte> report)
-    {
-        ValidateReport(report, Ft260ReportId.UartRiDcdStatus, 2);
-        return new Ft260UartModemStatus((report[1] & 0x01) != 0, (report[1] & 0x02) != 0, report[1]);
     }
 
     /// <summary>Decodes the B1 Interrupt Report (AN_394 section 4.8) and preserves its raw bytes.</summary>
