@@ -1,3 +1,5 @@
+using FT260.Types;
+
 namespace FT260;
 
 public sealed class Ft260I2cException(Ft260I2cStatus status) : Ft260Exception(CreateMessage(status))

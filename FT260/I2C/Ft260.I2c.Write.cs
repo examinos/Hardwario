@@ -116,7 +116,7 @@ public sealed partial class Ft260
         while (dataOffset < data.Length)
         {
             int chunkLength = Math.Min(
-                MaxWritePayload,
+                Tf260Reports.MaximumI2cDataLength,
                 data.Length - dataOffset);
 
             bool isFirstChunk = dataOffset == 0;
@@ -140,7 +140,7 @@ public sealed partial class Ft260
         while (dataOffset < data.Length)
         {
             int chunkLength = Math.Min(
-                MaxWritePayload,
+                Tf260Reports.MaximumI2cDataLength,
                 data.Length - dataOffset);
 
             Ft260I2cFlags transferCondition = dataOffset == 0
