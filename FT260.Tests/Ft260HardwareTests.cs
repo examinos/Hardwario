@@ -1,4 +1,4 @@
-using FT260;
+using FT260.Types;
 
 namespace FT260.Tests;
 

@@ -1,4 +1,6 @@
-﻿namespace FT260.Reports
+﻿using FT260.Types;
+
+namespace FT260.Reports
 {
     public static partial class Tf260Reports
     {

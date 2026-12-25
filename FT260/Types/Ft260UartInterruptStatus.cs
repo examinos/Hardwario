@@ -1,4 +1,4 @@
-namespace FT260;
+namespace FT260.Types;
 
 /// <summary>Decoded fields from UART interrupt input report 0xB1.</summary>
 public sealed record Ft260UartInterruptStatus(

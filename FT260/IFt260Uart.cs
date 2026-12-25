@@ -1,3 +1,5 @@
+using FT260.Types;
+
 namespace FT260;
 
 /// <summary>UART transport for an FT260 device.</summary>
@@ -20,9 +22,6 @@ public interface IFt260Uart : IDisposable
 
     /// <summary>Sets UART mode independently using system request 0x03.</summary>
     void SetMode(Ft260UartFlowControl mode);
-
-    /// <summary>Sends a raw feature output report.</summary>
-    void SetFeatureReport(ReadOnlySpan<byte> report);
 
     /// <summary>Reads the decoded system status from feature report A1.</summary>
     Ft260SystemStatus GetSystemStatus();

@@ -1,4 +1,4 @@
-namespace FT260;
+namespace FT260.Types;
 
 public sealed record Ft260UartConfiguration(
     uint BaudRate = 115200,

@@ -1,4 +1,4 @@
-namespace FT260;
+namespace FT260.Types;
 
 /// <summary>I2C transfer conditions encoded at byte 2 of C2 and D0-DE reports.</summary>
 /// <remarks>AN_394 v1.3 documents 0x00, 0x02, 0x03, 0x04, and 0x06. Value 0x07 is retained for compatibility but is not specified in that guide.</remarks>

@@ -1,5 +1,6 @@
 ﻿using HidSharp;
 using FT260.Reports;
+using FT260.Types;
 
 namespace FT260;
 public sealed partial class Ft260 : IDisposable, IFt260I2c
@@ -196,19 +197,6 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c
         }
     }
 
-    /// <summary>Sends a raw A1 or B0 feature output report on the I2C HID interface.</summary>
-    public void SetFeatureReport(ReadOnlySpan<byte> report)
-    {
-        if (report.Length != Tf260Reports.HidReportSize ||
-            (report[0] != (byte)Ft260ReportId.SystemStatus && report[0] != (byte)Ft260ReportId.Gpio))
-            throw new ArgumentException("Expected a 64-byte A1 or B0 feature output report.", nameof(report));
-
-        lock (_sync)
-        {
-            EnsureOpen();
-            SetFeature(report);
-        }
-    }
 
     /// <summary>Reads and decodes C0 I2C status.</summary>
     public Ft260I2cStatus GetI2cStatus()

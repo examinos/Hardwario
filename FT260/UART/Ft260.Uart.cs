@@ -1,4 +1,5 @@
 using FT260.Reports;
+using FT260.Types;
 using HidSharp;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
@@ -146,20 +147,6 @@ public sealed partial class Ft260Uart : IFt260Uart
 
     /// <summary>Closes the UART HID interface.</summary>
     public void Dispose() => Close();
-
-    /// <summary>Sends a raw feature output report on the UART HID interface.</summary>
-    public void SetFeatureReport(ReadOnlySpan<byte> report)
-    {
-        if (report.Length != Tf260Reports.HidReportSize || report[0] != (byte)Ft260ReportId.SystemStatus)
-            throw new ArgumentException("Expected a 64-byte A1 feature output report.", nameof(report));
-
-        lock (_writeSync)
-        lock (_sync)
-        {
-            EnsureUartOpen();
-            SetFeature(report);
-        }
-    }
 
     /// <summary>Sets the UART mode using the A1 request 0x03 described in AN_394 §4.4.5.</summary>
     /// <param name="mode">Disabled (UART pins become GPIO), RTS/CTS, DTR/DSR, XON/XOFF, or no flow control.</param>
