@@ -4,16 +4,6 @@ namespace FT260;
 
 public sealed partial class Ft260
 {
-    public Ft260I2cStatus GetI2cStatus()
-    {
-        lock (_sync)
-        {
-            EnsureOpen();
-
-            return Ft260ReportProtocol.ParseI2cStatus(GetFeatureReport(Ft260ReportId.I2cStatus));
-        }
-    }
-
     private void WaitForI2cIdle(bool expectBusBusy)
     {
         Stopwatch stopwatch = Stopwatch.StartNew();

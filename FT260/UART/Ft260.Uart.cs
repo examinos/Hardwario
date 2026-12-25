@@ -1,6 +1,7 @@
+using FT260.Reports;
+using HidSharp;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
-using HidSharp;
 
 namespace FT260;
 
@@ -19,7 +20,7 @@ public sealed partial class Ft260Uart : IFt260Uart
     private HidStream? _stream;
     private byte[] _bufferedReadData = [];
     private int _bufferedReadOffset;
-    private readonly ConcurrentQueue<byte[]> _pendingInterruptReports = new();
+    private readonly ConcurrentQueue<Ft260UartInterruptStatus> _pendingInterruptReports = new();
     private int _timeoutMs = 1000;
     private Ft260UartConfiguration _configuration;
 
@@ -123,28 +124,10 @@ public sealed partial class Ft260Uart : IFt260Uart
     /// <summary>Closes the UART HID interface.</summary>
     public void Dispose() => Close();
 
-    /// <summary>Reads a feature report by its FT260 report ID from the UART HID interface.</summary>
-    public byte[] GetFeatureReport(Ft260ReportId reportId)
-    {
-        if (reportId is not (Ft260ReportId.SystemSetting or Ft260ReportId.UartStatus or Ft260ReportId.UartRiDcdStatus))
-            throw new ArgumentOutOfRangeException(nameof(reportId), reportId, "This report is not a feature input on the UART interface.");
-
-        lock (_sync)
-        {
-            EnsureUartOpen();
-            byte[] report = new byte[Ft260ReportProtocol.HidReportSize];
-            report[0] = (byte)reportId;
-            _stream!.GetFeature(report);
-            if (report[0] != (byte)reportId)
-                throw new Ft260Exception($"Unexpected FT260 feature report 0x{report[0]:X2}; expected 0x{(byte)reportId:X2}.");
-            return report;
-        }
-    }
-
     /// <summary>Sends a raw feature output report on the UART HID interface.</summary>
     public void SetFeatureReport(ReadOnlySpan<byte> report)
     {
-        if (report.Length != Ft260ReportProtocol.HidReportSize || report[0] != (byte)Ft260ReportId.SystemSetting)
+        if (report.Length != Ft260ReportProtocol.HidReportSize || report[0] != (byte)Ft260ReportId.SystemStatus)
             throw new ArgumentException("Expected a 64-byte A1 feature output report.", nameof(report));
 
         lock (_writeSync)
@@ -185,16 +168,40 @@ public sealed partial class Ft260Uart : IFt260Uart
     }
 
     /// <summary>Reads and decodes the A1 system-status feature report on the UART HID interface.</summary>
-    public Ft260SystemStatus GetSystemStatus() =>
-        Ft260ReportProtocol.ParseSystemStatus(GetFeatureReport(Ft260ReportId.SystemSetting));
+    public Ft260SystemStatus GetSystemStatus()
+    {
+        lock (_sync)
+        {
+            EnsureUartOpen();
+            byte[] report = Tf260Reports.CreateSystemStatusReport();
+            _stream!.GetFeature(report);
+            return Tf260Reports.ParseSystemStatus(report);
+        }
+    }
 
-    /// <summary>Reads and decodes the UART configuration feature report E0.</summary>
-    public Ft260UartStatus GetUartStatus() =>
-        Ft260ReportProtocol.ParseUartStatus(GetFeatureReport(Ft260ReportId.UartStatus));
+    /// <summary>Reads and decodes the E0 UART settings feature report.</summary>
+    public Ft260UartStatus GetUartStatus()
+    {
+        lock (_sync)
+        {
+            EnsureUartOpen();
+            byte[] report = Ft260ReportProtocol.CreateUartStatusReport();
+            _stream!.GetFeature(report);
+            return Ft260ReportProtocol.ParseUartStatus(report);
+        }
+    }
 
-    /// <summary>Reads the DCD and ring-indicator state from feature report E2.</summary>
-    public Ft260UartModemStatus GetModemStatus() =>
-        Ft260ReportProtocol.ParseUartModemStatus(GetFeatureReport(Ft260ReportId.UartRiDcdStatus));
+    /// <summary>Reads and decodes the E2 DCD and ring-indicator feature report.</summary>
+    public Ft260UartModemStatus GetModemStatus()
+    {
+        lock (_sync)
+        {
+            EnsureUartOpen();
+            byte[] report = Ft260ReportProtocol.CreateUartModemStatusReport();
+            _stream!.GetFeature(report);
+            return Ft260ReportProtocol.ParseUartModemStatus(report);
+        }
+    }
 
     /// <summary>Reads the next raw input report on the UART HID interface.</summary>
     /// <remarks>This consumes the next report, including UART data or interrupt reports.</remarks>
@@ -242,18 +249,9 @@ public sealed partial class Ft260Uart : IFt260Uart
         }
     }
 
-    /// <summary>Dequeues a B1 UART interrupt report received while reading UART data.</summary>
-    public bool TryReadInterruptReport(out byte[] report)
-    {
-        if (_pendingInterruptReports.TryDequeue(out byte[]? pending))
-        {
-            report = pending;
-            return true;
-        }
-
-        report = [];
-        return false;
-    }
+    /// <summary>Dequeues a parsed B1 UART interrupt report received while reading UART data.</summary>
+    public bool TryReadInterruptReport(out Ft260UartInterruptStatus? report) =>
+        _pendingInterruptReports.TryDequeue(out report);
 
     /// <summary>Applies UART baud, frame format, and flow-control settings.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The configuration contains an unsupported field value.</exception>

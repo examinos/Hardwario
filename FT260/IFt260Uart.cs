@@ -21,9 +21,6 @@ public interface IFt260Uart : IDisposable
     /// <summary>Sets UART mode independently using system request 0x03.</summary>
     void SetMode(Ft260UartFlowControl mode);
 
-    /// <summary>Reads a feature report by report ID.</summary>
-    byte[] GetFeatureReport(Ft260ReportId reportId);
-
     /// <summary>Sends a raw feature output report.</summary>
     void SetFeatureReport(ReadOnlySpan<byte> report);
 
@@ -45,8 +42,8 @@ public interface IFt260Uart : IDisposable
     /// <summary>Writes a raw UART data report (F0-FE).</summary>
     void WriteRawReport(ReadOnlySpan<byte> report);
 
-    /// <summary>Dequeues a UART interrupt report received while reading UART data.</summary>
-    bool TryReadInterruptReport(out byte[] report);
+    /// <summary>Dequeues a parsed UART interrupt report received while reading UART data.</summary>
+    bool TryReadInterruptReport(out Ft260UartInterruptStatus? report);
 
     /// <summary>Writes supplied bytes to the UART.</summary>
     void Write(ReadOnlySpan<byte> data);

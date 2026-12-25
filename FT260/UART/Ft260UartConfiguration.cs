@@ -1,19 +1,5 @@
 namespace FT260;
 
-/// <summary>UART flow-control modes supported by the FT260.</summary>
-public enum Ft260UartFlowControl : byte
-{
-    /// <summary>UART disabled; normally not used for a UART connection.</summary>
-    Disabled = 0,
-    /// <summary>Hardware RTS/CTS flow control.</summary>
-    RtsCts = 1,
-    /// <summary>Hardware DTR/DSR flow control.</summary>
-    DtrDsr = 2,
-    /// <summary>Software XON/XOFF flow control.</summary>
-    XonXoff = 3,
-    /// <summary>No flow control.</summary>
-    NoFlowControl = 4
-}
 
 /// <summary>UART data-bit count supported by the FT260.</summary>
 public enum Ft260UartDataBits : byte

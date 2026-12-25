@@ -2,16 +2,16 @@
 
 Reference: [FTDI AN_394 User Guide for FT260, v1.3](https://www.ftdichip.com/Support/Documents/AppNotes/AN_394_User_Guide_for_FT260.pdf), especially sections 4.1-4.8. Offsets below include the report ID at byte 0.
 
-The report API, enums, and decoded status records are organized as individual source files in `Reports/`. `Reports/Ft260ReportProtocol.cs` contains report builders, validators, and parsers. `Ft260` and `Ft260Uart` expose the HID transport and higher-level helpers. AN_394 specifies a maximum HID report size of 64 bytes including the ID; individual data report IDs select smaller payload capacities. Multi-byte numbers specified by the guide are little-endian.
+The report API, enums, and decoded status records are organized as individual source files in `Reports/`. `Reports/Ft260ReportProtocol.cs` contains report builders, validators, and parsers organized in the order of AN_394 sections 4.4-4.8. `Ft260` and `Ft260Uart` expose the HID transport and higher-level helpers. AN_394 specifies a maximum HID report size of 64 bytes including the ID; individual data report IDs select smaller payload capacities. Multi-byte numbers specified by the guide are little-endian.
 
 ## Report ID catalog (AN_394 §4.3)
 
 | ID | AN_394 type / direction | Structure and implementation |
 |---|---|---|
-| `A0` | Feature input | Chip code; returned raw by `GetChipVersion()`. |
+| `A0` | Feature input | Chip code; `GetChipVersion()` returns the decoded `Ft260ChipVersion` record and raw report. |
 | `A1` | Feature input / feature output | System status / system setting requests; `GetSystemStatus`, `SetSystemRequest`. |
-| `B0` | Feature input / feature output | GPIO read/write state; `GetGpioState`, `SetFeatureReport`. |
-| `B1` | Interrupt input (UART interface) | UART/external interrupt flags; queued by UART reads, also parsed by `ParseUartInterruptStatus`. |
+| `B0` | Feature input / feature output | GPIO read/write state; `GetGpioState`, `BuildGpioReport`, `SetFeatureReport`. |
+| `B1` | Interrupt input (UART interface) | UART/external interrupt flags; validated and queued as `Ft260UartInterruptStatus` while reading UART data. |
 | `C0` | Feature input | I2C status; `GetI2cStatus()`. |
 | `C2` | Interrupt output | I2C read request; `BuildI2cReadRequest`. |
 | `D0`-`DE` | Interrupt input / interrupt output | I2C read data / write request; 4-60-byte capacity in four-byte steps. |
@@ -130,6 +130,6 @@ The catalog also contains `10`, `11`, `50`-`53`, and `61`-`65`. AN_394 v1.3 does
 
 ## API notes
 
-`GetSystemStatus`, `GetGpioState`, `GetI2cStatus`, `GetUartStatus`, `GetModemStatus`, and `ParseUartInterruptStatus` decode their documented fields and retain raw reports where applicable. `GetChipVersion()` intentionally returns raw bytes. Data report helpers validate I2C/UART report IDs, capacities, and length fields. Feature report transport helpers remain available for less common reports and request codes.
+`GetChipVersion`, `GetSystemStatus`, `GetGpioState`, `GetI2cStatus`, `GetUartStatus`, and `GetModemStatus` read their feature reports individually and return typed decoded results. System and chip-version records preserve the raw report where applicable. UART interrupt reports are queued as typed `Ft260UartInterruptStatus` values. Data report helpers validate I2C/UART report IDs, capacities, and length fields. Feature report transport helpers remain available for less common reports and request codes.
 
 Raw reads can consume an input report awaited by a higher-level operation; raw writes bypass high-level sequencing and I2C status handling. Do not mix raw and high-level transfers concurrently on the same interface. AN_394 defines chip capabilities, not the Bridge Module's PCB routing: whether a pin/function is physically available depends on that board's wiring.

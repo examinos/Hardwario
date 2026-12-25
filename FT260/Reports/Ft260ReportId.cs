@@ -3,8 +3,8 @@ namespace FT260;
 /// <summary>Report IDs listed by FTDI AN_394, section 4.3, plus the unlisted 0xDF catalog entry.</summary>
 public enum Ft260ReportId : byte
 {
-    ChipCode = 0xA0,
-    SystemSetting = 0xA1,
+    ChipVersion = 0xA0,
+    SystemStatus = 0xA1,
     Gpio = 0xB0,
     UartInterruptStatus = 0xB1,
     I2cStatus = 0xC0,

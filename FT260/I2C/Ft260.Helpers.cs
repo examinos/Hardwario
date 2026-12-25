@@ -23,15 +23,15 @@ public sealed partial class Ft260
         _stream!.SetFeature(Ft260ReportProtocol.BuildSystemRequest(request, parameters));
     }
 
-    private static Ft260I2cCondition GetI2cWriteCondition(bool start, bool stop)
+    private static Ft260I2cFlags GetI2cWriteCondition(bool start, bool stop)
     {
         if (start && stop)
-            return Ft260I2cCondition.StartAndStop;
+            return Ft260I2cFlags.StartAndStop;
         if (start)
-            return Ft260I2cCondition.Start;
+            return Ft260I2cFlags.Start;
         if (stop)
-            return Ft260I2cCondition.Stop;
-        return Ft260I2cCondition.None;
+            return Ft260I2cFlags.Stop;
+        return Ft260I2cFlags.None;
     }
 
     private void DiscardPendingInputReports()
@@ -160,10 +160,5 @@ public sealed partial class Ft260
                     "mi_00",
                     StringComparison.OrdinalIgnoreCase))
             .First();
-    }
-
-    private static byte[] CreateReport()
-    {
-        return new byte[HidReportSize];
     }
 }

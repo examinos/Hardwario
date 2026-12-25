@@ -1,7 +1,7 @@
 ﻿using HidSharp;
+using FT260.Reports;
 
 namespace FT260;
-
 public sealed partial class Ft260 : IDisposable, IFt260I2c
 {
     public const int DefaultVid = 0x0403;
@@ -128,35 +128,27 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c
         Close();
     }
 
-    /// <summary>Reads a feature report by its FT260 report ID from the I2C HID interface.</summary>
-    public byte[] GetFeatureReport(Ft260ReportId reportId)
+    /// <summary>Reads and decodes A0 Chip Version as a typed result.</summary>
+    public Ft260ChipVersion GetChipVersion()
     {
-        if (reportId is not (Ft260ReportId.ChipCode or Ft260ReportId.SystemSetting or Ft260ReportId.Gpio or Ft260ReportId.I2cStatus))
-            throw new ArgumentOutOfRangeException(nameof(reportId), reportId, "This report is not a feature input on the I2C interface.");
-
         lock (_sync)
         {
             EnsureOpen();
-            byte[] report = CreateReport();
-            report[0] = (byte)reportId;
+            byte[] report = Tf260Reports.CreateChipVersionReport();
             _stream!.GetFeature(report);
-            if (report[0] != (byte)reportId)
-                throw new Ft260Exception($"Unexpected FT260 feature report 0x{report[0]:X2}; expected 0x{(byte)reportId:X2}.");
-            return report;
+            return Tf260Reports.ParseChipVersion(report);
         }
     }
 
-    /// <summary>Sends a raw feature output report on the I2C HID interface (A1 or B0).</summary>
-    public void SetFeatureReport(ReadOnlySpan<byte> report)
+    /// <summary>Reads and decodes the A1 system-status feature report.</summary>
+    public Ft260SystemStatus GetSystemStatus()
     {
-        if (report.Length != Ft260ReportProtocol.HidReportSize ||
-            (report[0] != (byte)Ft260ReportId.SystemSetting && report[0] != (byte)Ft260ReportId.Gpio))
-            throw new ArgumentException("Expected a 64-byte A1 or B0 feature output report.", nameof(report));
-
         lock (_sync)
         {
             EnsureOpen();
-            _stream!.SetFeature(report.ToArray());
+            byte[] report = Tf260Reports.CreateSystemStatusReport();
+            _stream!.GetFeature(report);
+            return Tf260Reports.ParseSystemStatus(report);
         }
     }
 
@@ -171,7 +163,56 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c
         }
     }
 
-    /// <summary>Sends a raw I2C output report, such as a C2 read request or D0-DE data report.</summary>
+    public void ResetI2c() => SetSystemRequest(Ft260SystemRequest.ResetI2c, []);
+
+    public void SetI2cClock(int clockKhz)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(clockKhz, 60);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(clockKhz, 3400);
+
+        byte[] parameters = [(byte)(clockKhz & 0xff), (byte)(clockKhz >> 8)];
+        SetSystemRequest(Ft260SystemRequest.SetI2cClockSpeed, parameters);
+    }
+
+    /// <summary>Reads and decodes B0 GPIO values and directions.</summary>
+    public Ft260GpioState GetGpioState()
+    {
+        lock (_sync)
+        {
+            EnsureOpen();
+            byte[] report = Ft260ReportProtocol.CreateGpioReport();
+            _stream!.GetFeature(report);
+            return Ft260ReportProtocol.ParseGpioState(report);
+        }
+    }
+
+    /// <summary>Sends a raw A1 or B0 feature output report on the I2C HID interface.</summary>
+    public void SetFeatureReport(ReadOnlySpan<byte> report)
+    {
+        if (report.Length != Ft260ReportProtocol.HidReportSize ||
+            (report[0] != (byte)Ft260ReportId.SystemStatus && report[0] != (byte)Ft260ReportId.Gpio))
+            throw new ArgumentException("Expected a 64-byte A1 or B0 feature output report.", nameof(report));
+
+        lock (_sync)
+        {
+            EnsureOpen();
+            _stream!.SetFeature(report.ToArray());
+        }
+    }
+
+    /// <summary>Reads and decodes C0 I2C status.</summary>
+    public Ft260I2cStatus GetI2cStatus()
+    {
+        lock (_sync)
+        {
+            EnsureOpen();
+            byte[] report = Ft260ReportProtocol.CreateI2cStatusReport();
+            _stream!.GetFeature(report);
+            return Ft260ReportProtocol.ParseI2cStatus(report);
+        }
+    }
+
+    /// <summary>Sends a raw C2 or D0-DE I2C output report.</summary>
     /// <remarks>Using this method bypasses high-level transaction sequencing and I2C completion/status checks.</remarks>
     public void WriteRawReport(ReadOnlySpan<byte> report)
     {
@@ -204,34 +245,5 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c
                 throw new Ft260Exception("The FT260 returned an unknown or empty HID report.");
             return report;
         }
-    }
-
-    // ------------------------------------------------------------
-    // Configuration
-    // ------------------------------------------------------------
-
-    public void ResetI2c() => SetSystemRequest(Ft260SystemRequest.ResetI2c, []);
-
-    /// <summary>
-    /// Reads the FT260 chip-version feature report. This is also a cheap
-    /// liveness check after opening the HID device.
-    /// </summary>
-    public byte[] GetChipVersion() => GetFeatureReport(Ft260ReportId.ChipCode);
-
-    /// <summary>Reads and decodes the complete A1 system-status feature report.</summary>
-    public Ft260SystemStatus GetSystemStatus() =>
-        Ft260ReportProtocol.ParseSystemStatus(GetFeatureReport(Ft260ReportId.SystemSetting));
-
-    /// <summary>Reads and decodes GPIO values and directions from feature report B0.</summary>
-    public Ft260GpioState GetGpioState() =>
-        Ft260ReportProtocol.ParseGpioState(GetFeatureReport(Ft260ReportId.Gpio));
-
-    public void SetI2cClock(int clockKhz)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(clockKhz, 60);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(clockKhz, 3400);
-
-        byte[] parameters = [(byte)(clockKhz & 0xff), (byte)(clockKhz >> 8)];
-        SetSystemRequest(Ft260SystemRequest.SetI2cClockSpeed, parameters);
     }
 }

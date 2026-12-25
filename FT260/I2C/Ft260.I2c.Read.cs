@@ -96,7 +96,7 @@ public sealed partial class Ft260
         byte[] request = Ft260ReportProtocol.BuildI2cReadRequest(
             address,
             readLength,
-            repeatedStart ? Ft260I2cCondition.RepeatedStartAndStop : Ft260I2cCondition.StartAndStop);
+            repeatedStart ? Ft260I2cFlags.RepeatedStartAndStop : Ft260I2cFlags.StartAndStop);
 
         if (!repeatedStart && PreTransferDelayMs > 0)
             Thread.Sleep(PreTransferDelayMs);

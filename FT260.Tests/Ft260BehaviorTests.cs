@@ -1,8 +1,9 @@
-﻿using System.Collections.Concurrent;
+﻿using FT260;
+using FT260.Reports;
+using HidSharp;
+using System.Collections.Concurrent;
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using FT260;
-using HidSharp;
 
 namespace FT260.Tests;
 
@@ -21,6 +22,29 @@ public sealed class Ft260BehaviorTests
     }
 
     [TestMethod]
+    public void I2cDriverReadsTypedFeatureReports()
+    {
+        var stream = new FakeHidStream();
+        stream.FeatureResponses[0xA0] = [0xA0, 0x02, 0x60, 0x02, 0x00, .. new byte[59]];
+        stream.FeatureResponses[0xA1] = [0xA1, 0x00, 0x01, 0x00, 0x01, 0x01, 0x04, .. new byte[57]];
+        stream.FeatureResponses[0xB0] = [0xB0, 0x01, 0x02, 0x80, 0x80, .. new byte[59]];
+        using var driver = CreateDriver(stream);
+
+        Ft260ChipVersion chipVersion = driver.GetChipVersion();
+        Ft260SystemStatus systemStatus = driver.GetSystemStatus();
+        Ft260GpioState gpioState = driver.GetGpioState();
+        Ft260I2cStatus i2cStatus = driver.GetI2cStatus();
+
+        Assert.AreEqual((ushort)0x0260, chipVersion.PartNumber);
+        Assert.AreEqual((byte)2, chipVersion.MinorVersion);
+        Assert.AreEqual((byte)0, chipVersion.MajorVersion);
+        Assert.AreEqual(Ft260SystemClock.Mhz24, systemStatus.Clock);
+        Assert.AreEqual((byte)0x80, (byte)(gpioState.GpioAToHValues & 0x80));
+        Assert.AreEqual((ushort)100, i2cStatus.ClockKhz);
+        CollectionAssert.AreEqual(new byte[] { 0xA0, 0xA1, 0xB0, 0xC0 }, stream.FeatureRequestIds.ToArray());
+    }
+
+    [TestMethod]
     public void LowLevelReportBuildersAndParsersUseDocumentedFields()
     {
         byte[] command = Ft260ReportProtocol.BuildSystemRequest(
@@ -30,14 +54,19 @@ public sealed class Ft260BehaviorTests
         CollectionAssert.AreEqual(new byte[] { 0xA1, 0x03, 0x03, 0x00 }, command[..4]);
 
         byte[] i2cRequest = Ft260ReportProtocol.BuildI2cReadRequest(
-            0x60, 0x1234, Ft260I2cCondition.RepeatedStartAndStop);
+            0x60, 0x1234, Ft260I2cFlags.RepeatedStartAndStop);
         CollectionAssert.AreEqual(new byte[] { 0xC2, 0x60, 0x07, 0x34, 0x12 }, i2cRequest);
 
         byte[] i2cWrite = Ft260ReportProtocol.BuildI2cDataReport(
-            0x60, [0xAA, 0xBB], Ft260I2cCondition.StartAndStop);
+            0x60, [0xAA, 0xBB], Ft260I2cFlags.StartAndStop);
         CollectionAssert.AreEqual(new byte[] { 0xD0, 0x60, 0x06, 0x02, 0xAA, 0xBB }, i2cWrite);
         CollectionAssert.AreEqual(new byte[] { 0xAA, 0xBB },
             Ft260ReportProtocol.ParseI2cDataReport([0xD0, 0x02, 0xAA, 0xBB], 2));
+        CollectionAssert.AreEqual(new byte[] { 0x01, 0x02, 0x03, 0x04, 0x05 },
+            Ft260ReportProtocol.ParseI2cDataReport([0xD2, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05], 5));
+        Ft260ReportProtocol.ValidateI2cOutputReport([0xD2, 0x60, 0x06, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05]);
+        Assert.Throws<Ft260Exception>(() =>
+            Ft260ReportProtocol.ParseI2cDataReport([0xD0, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05], 5));
 
         byte[] uartWrite = Ft260ReportProtocol.BuildUartDataReport([0x31, 0x32]);
         CollectionAssert.AreEqual(new byte[] { 0xF0, 0x02, 0x31, 0x32 }, uartWrite);
@@ -50,22 +79,37 @@ public sealed class Ft260BehaviorTests
     {
         byte[] system = new byte[64];
         system[0] = 0xA1;
+        system[1] = 3;
         system[2] = 2;
         system[4] = 1;
         system[5] = 1;
         system[6] = 3;
+        system[8] = 4;
+        system[9] = 3;
+        system[10] = 5;
+        system[13] = 0x0B;
         system[14] = 1;
-        Ft260SystemStatus systemStatus = Ft260ReportProtocol.ParseSystemStatus(system);
-        Assert.AreEqual((byte)2, systemStatus.Clock);
+        Ft260SystemStatus systemStatus = Tf260Reports.ParseSystemStatus(system);
+        Assert.AreEqual(Ft260ChipMode.Dcnf0 | Ft260ChipMode.Dcnf1, systemStatus.ChipMode);
+        Assert.AreEqual(Ft260SystemClock.Mhz48, systemStatus.Clock);
         Assert.IsTrue(systemStatus.Ready);
         Assert.IsTrue(systemStatus.I2cEnabled);
         Assert.AreEqual(Ft260UartFlowControl.XonXoff, systemStatus.UartMode);
+        Assert.AreEqual(Ft260Gpio2Function.TransmitLed, systemStatus.Gpio2Function);
+        Assert.AreEqual(Ft260GpioAFunction.TransmitActive, systemStatus.GpioAFunction);
+        Assert.AreEqual(Ft260GpioGFunction.ReceiveLed, systemStatus.GpioGFunction);
+        Assert.AreEqual(Ft260InterruptTriggerCondition.LevelLow, systemStatus.InterruptTriggerCondition);
+        Assert.AreEqual(Ft260InterruptLevelDuration.FiveMilliseconds, systemStatus.InterruptLevelDuration);
         Assert.IsTrue(systemStatus.PowerSavingEnabled);
 
-        byte[] gpio = [0xB0, 0x01, 0x02, 0x80, 0x80];
+        byte[] gpio = [0xB0, 0x01, 0x02, 0x80, 0x80, .. new byte[59]];
         Ft260GpioState gpioState = Ft260ReportProtocol.ParseGpioState(gpio);
         Assert.AreEqual((byte)0x80, gpioState.GpioAToHValues);
         Assert.AreEqual((byte)0x80, gpioState.GpioAToHDirections);
+        byte[] gpioOutput = Ft260ReportProtocol.BuildGpioReport(gpioState with { GpioAToHValues = 0x81 });
+        Assert.AreEqual(64, gpioOutput.Length);
+        Assert.AreEqual((byte)0x81, gpioOutput[3]);
+        CollectionAssert.AreEqual(gpio[5..], gpioOutput[5..]);
 
         byte[] i2c = [0xC0, 0x61, 0x64, 0x00, 0x00];
         Ft260I2cStatus i2cStatus = Ft260ReportProtocol.ParseI2cStatus(i2c);
@@ -88,7 +132,7 @@ public sealed class Ft260BehaviorTests
         Assert.IsTrue(interrupt.Dcd);
         Assert.IsTrue(interrupt.RingIndicatorInterrupt);
         Assert.IsTrue(interrupt.RingIndicator);
-        Assert.Throws<Ft260Exception>(() => Ft260ReportProtocol.ParseSystemStatus([0xA1, .. new byte[14]]));
+        Assert.Throws<Ft260Exception>(() => Tf260Reports.ParseSystemStatus([0xA1, .. new byte[14]]));
         Assert.Throws<Ft260Exception>(() => Ft260ReportProtocol.ParseI2cStatus([0xC0, 0, 0, 0]));
         Assert.Throws<Ft260Exception>(() => Ft260ReportProtocol.ParseUartInterruptStatus([0xB1, 0]));
     }
@@ -127,17 +171,27 @@ public sealed class Ft260BehaviorTests
         system[6] = 4;
         stream.FeatureResponses[0xA1] = system;
         stream.FeatureResponses[0xE0] = [0xE0, 0x04, 0x80, 0x25, 0, 0, 8, 0, 0, 0];
-        stream.InputReports.Enqueue([0xB1, 0x01, 0x02]);
+        stream.FeatureResponses[0xE2] = [0xE2, 0x03];
+        stream.InputReports.Enqueue([0xB1, 0x01, 0x0F]);
         stream.InputReports.Enqueue([0xF0, 0x01, 0x42]);
         using var driver = CreateUartDriver(stream);
         driver.SetSystemRequest(Ft260SystemRequest.SetUartMode, [(byte)Ft260UartFlowControl.XonXoff]);
 
         Assert.AreEqual(Ft260UartFlowControl.NoFlowControl, driver.GetSystemStatus().UartMode);
         Assert.AreEqual((uint)9600, driver.GetUartStatus().BaudRate);
+        Ft260UartModemStatus modemStatus = driver.GetModemStatus();
+        Assert.IsTrue(modemStatus.Dcd);
+        Assert.IsTrue(modemStatus.RingIndicator);
+        CollectionAssert.AreEqual(new byte[] { 0xA1, 0xE0, 0xE2 }, stream.FeatureRequestIds.ToArray());
         CollectionAssert.AreEqual(new byte[] { 0xA1, 0x03, 0x03, 0x00 }, stream.FeatureReports.Single()[..4]);
         Assert.AreEqual(1, driver.Read(new byte[1]));
-        Assert.IsTrue(driver.TryReadInterruptReport(out byte[] interrupt));
-        CollectionAssert.AreEqual(new byte[] { 0xB1, 0x01, 0x02 }, interrupt);
+        Assert.IsTrue(driver.TryReadInterruptReport(out Ft260UartInterruptStatus? interrupt));
+        Assert.IsNotNull(interrupt);
+        Assert.IsTrue(interrupt.ExternalInterrupt);
+        Assert.IsTrue(interrupt.DcdInterrupt);
+        Assert.IsTrue(interrupt.Dcd);
+        Assert.IsTrue(interrupt.RingIndicatorInterrupt);
+        Assert.IsTrue(interrupt.RingIndicator);
         Assert.IsFalse(driver.TryReadInterruptReport(out _));
     }
 
@@ -404,6 +458,16 @@ public sealed class Ft260BehaviorTests
     }
 
     [TestMethod]
+    public void UartReadRejectsMalformedInterruptReport()
+    {
+        var stream = new FakeHidStream();
+        stream.InputReports.Enqueue([0xB1, 0x01]);
+        using var driver = CreateUartDriver(stream);
+
+        Assert.Throws<Ft260Exception>(() => driver.Read(new byte[1]));
+    }
+
+    [TestMethod]
     public void UartWriteCanRunWhileReadWaitsForInput()
     {
         using var readStarted = new ManualResetEventSlim();
@@ -491,6 +555,7 @@ sealed class FakeHidStream : HidStream
     public ConcurrentQueue<byte> Statuses { get; } = new();
     public ConcurrentQueue<byte[]> InputReports { get; } = new();
     public Dictionary<byte, byte[]> FeatureResponses { get; } = [];
+    public List<byte> FeatureRequestIds { get; } = [];
     public Action<byte[]>? WriteHandler { get; set; }
     public Action? ReadHandler { get; set; }
     public List<byte[]> OutputReports { get; } = [];
@@ -513,6 +578,7 @@ sealed class FakeHidStream : HidStream
     public override void GetFeature(byte[] buffer, int offset, int count)
     {
         byte reportId = buffer[offset];
+        FeatureRequestIds.Add(reportId);
         if (reportId == 0xC0)
         {
             buffer[offset + 1] = Statuses.TryDequeue(out byte status) ? status : (byte)0x20;

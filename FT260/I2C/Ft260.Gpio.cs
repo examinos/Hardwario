@@ -37,12 +37,15 @@ public sealed partial class Ft260
         lock (_sync)
         {
             Ft260GpioState gpio = GetGpioState();
-            byte[] report = gpio.RawReport;
-            report[3] = enabled
-                ? (byte)(report[3] | GpioHMask)
-                : (byte)(report[3] & ~GpioHMask);
-            report[4] |= GpioHMask;
-            SetFeatureReport(report);
+            byte gpioValues = enabled
+                ? (byte)(gpio.GpioAToHValues | GpioHMask)
+                : (byte)(gpio.GpioAToHValues & ~GpioHMask);
+            Ft260GpioState updatedGpio = gpio with
+            {
+                GpioAToHValues = gpioValues,
+                GpioAToHDirections = (byte)(gpio.GpioAToHDirections | GpioHMask)
+            };
+            SetFeatureReport(Ft260ReportProtocol.BuildGpioReport(updatedGpio));
         }
     }
 }

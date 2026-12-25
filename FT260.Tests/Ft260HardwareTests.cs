@@ -14,10 +14,13 @@ public sealed class Ft260HardwareTests
     {
         using Ft260 bridge = OpenBridge();
 
-        byte[] report = bridge.GetChipVersion();
+        Ft260ChipVersion chipVersion = bridge.GetChipVersion();
 
-        Assert.AreEqual(64, report.Length);
-        Assert.AreEqual(0xA0, report[0], "Unexpected FT260 chip-version report ID.");
+        Assert.AreEqual(64, chipVersion.RawReport.Length);
+        Assert.AreEqual(0xA0, chipVersion.RawReport[0]);
+        Assert.AreEqual((ushort)((chipVersion.RawReport[1] << 8) | chipVersion.RawReport[2]), chipVersion.PartNumber);
+        Assert.AreEqual(chipVersion.RawReport[3], chipVersion.MinorVersion);
+        Assert.AreEqual(chipVersion.RawReport[4], chipVersion.MajorVersion);
     }
 
     [TestMethod]

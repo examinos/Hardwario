@@ -71,7 +71,15 @@ public sealed partial class Ft260Uart
             byte[] inputReport = stream.Read();
             if (inputReport.Length > 0 && inputReport[0] == ReportUartInterruptStatus)
             {
-                _pendingInterruptReports.Enqueue(inputReport);
+                try
+                {
+                    _pendingInterruptReports.Enqueue(Ft260ReportProtocol.ParseUartInterruptStatus(inputReport));
+                }
+                catch (Ft260Exception exception)
+                {
+                    throw CreateInvalidUartInputReportException(exception.Message);
+                }
+
                 continue;
             }
 
