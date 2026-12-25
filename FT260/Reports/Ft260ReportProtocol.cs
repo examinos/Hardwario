@@ -13,7 +13,6 @@ namespace FT260;
 public static class Ft260ReportProtocol
 {
     public const int HidReportSize = 64;
-    public const int MaximumI2cDataLength = 60;
     public const int MaximumUartDataLength = 60;
 
     /// <summary>Checks whether a report ID is listed in AN_394 section 4.3 or retained for compatibility.</summary>
@@ -23,103 +22,6 @@ public static class Ft260ReportProtocol
 
 
 
-
-    /// <summary>Creates a feature-input buffer for C0 Get I2C Status (AN_394 section 4.5.1).</summary>
-    public static byte[] CreateI2cStatusReport() => CreateFeatureInputReport(Ft260ReportId.I2cStatus);
-
-    /// <summary>Decodes C0 Get I2C Status (AN_394 section 4.5.1), including its little-endian bus clock.</summary>
-    public static Ft260I2cStatus ParseI2cStatus(ReadOnlySpan<byte> report)
-    {
-        ValidateReport(report, Ft260ReportId.I2cStatus, 5);
-        return new Ft260I2cStatus(report[1], BinaryPrimitives.ReadUInt16LittleEndian(report.Slice(2, 2)));
-    }
-
-    /// <summary>Builds a D0-DE I2C Write Request (AN_394 section 4.5.2) with the smallest fitting report ID.</summary>
-    public static byte[] BuildI2cDataReport(byte address, ReadOnlySpan<byte> payload, Ft260I2cFlags condition)
-    {
-        ValidateI2cAddress(address);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(payload.Length);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(payload.Length, MaximumI2cDataLength);
-        if (!Enum.IsDefined(condition))
-            throw new ArgumentOutOfRangeException(nameof(condition), condition, "Unsupported I2C condition.");
-
-        byte[] report = new byte[payload.Length + 4];
-        report[0] = (byte)((byte)Ft260ReportId.I2cDataFirst + (payload.Length - 1) / 4);
-        report[1] = address;
-        report[2] = (byte)condition;
-        report[3] = checked((byte)payload.Length);
-        payload.CopyTo(report.AsSpan(4));
-        return report;
-    }
-
-    private static void ValidateI2cDataOutputReport(ReadOnlySpan<byte> report)
-    {
-        if (report[0] is < 0xD0 or > 0xDE || report.Length < 5 || report[1] > 0x7F ||
-            !Enum.IsDefined((Ft260I2cFlags)report[2]))
-            throw InvalidReport("Malformed I2C data report header.");
-
-        int length = report[3];
-        int reportCapacity = (report[0] - 0xD0 + 1) * 4;
-        if (length is < 1 or > MaximumI2cDataLength || length > reportCapacity || report.Length != length + 4)
-            throw InvalidReport($"Malformed I2C data length {length} for report ID 0x{report[0]:X2}.");
-    }
-
-    /// <summary>Builds a C2 I2C Read Request (AN_394 section 4.5.3).</summary>
-    public static byte[] BuildI2cReadRequest(byte address, int length, Ft260I2cFlags condition)
-    {
-        ValidateI2cAddress(address);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(length);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, ushort.MaxValue);
-        if (!Enum.IsDefined(condition))
-            throw new ArgumentOutOfRangeException(nameof(condition), condition, "Unsupported I2C condition.");
-
-        byte[] report = new byte[5];
-        report[0] = (byte)Ft260ReportId.I2cReadRequest;
-        report[1] = address;
-        report[2] = (byte)condition;
-        BinaryPrimitives.WriteUInt16LittleEndian(report.AsSpan(3), checked((ushort)length));
-        return report;
-    }
-
-    private static void ValidateI2cReadRequestOutput(ReadOnlySpan<byte> report)
-    {
-        if (report.Length != 5 || report[1] > 0x7F || !Enum.IsDefined((Ft260I2cFlags)report[2]) ||
-            BinaryPrimitives.ReadUInt16LittleEndian(report.Slice(3, 2)) == 0)
-            throw InvalidReport("Malformed C2 I2C read request.");
-    }
-
-    /// <summary>Parses a D0-DE I2C Input Report (AN_394 section 4.5.4), checking length against the selected capacity.</summary>
-    public static byte[] ParseI2cDataReport(ReadOnlySpan<byte> report, int expectedLength)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(expectedLength);
-        if (report.Length < 2)
-            throw InvalidReport("I2C report is shorter than its header.");
-        if (report[0] is < 0xD0 or > 0xDE)
-            throw InvalidReport($"Unexpected I2C report ID 0x{report[0]:X2}.");
-
-        int length = report[1];
-        int reportCapacity = (report[0] - 0xD0 + 1) * 4;
-        if (length is < 1 or > MaximumI2cDataLength || length > expectedLength || length > reportCapacity ||
-            report.Length < length + 2)
-            throw InvalidReport($"Invalid I2C payload length {length}; expected at most {expectedLength} bytes.");
-
-        return report.Slice(2, length).ToArray();
-    }
-
-    /// <summary>Validates raw C2 and D0-DE output reports, dispatching to their section-specific layouts.</summary>
-    public static void ValidateI2cOutputReport(ReadOnlySpan<byte> report)
-    {
-        if (report.IsEmpty)
-            throw InvalidReport("I2C output report is empty.");
-
-        if (report[0] == (byte)Ft260ReportId.I2cReadRequest)
-        {
-            ValidateI2cReadRequestOutput(report);
-            return;
-        }
-
-        ValidateI2cDataOutputReport(report);
-    }
 
     /// <summary>Decodes the B1 Interrupt Report (AN_394 section 4.8) and preserves its raw bytes.</summary>
     public static Ft260UartInterruptStatus ParseUartInterruptStatus(ReadOnlySpan<byte> report)
@@ -134,12 +36,6 @@ public static class Ft260ReportProtocol
             report[1], report[2], report.ToArray());
     }
 
-
-    private static void ValidateI2cAddress(byte address)
-    {
-        if (address > 0x7F)
-            throw new ArgumentOutOfRangeException(nameof(address), "I2C address must be an unshifted 7-bit value.");
-    }
 
 
 

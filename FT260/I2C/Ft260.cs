@@ -193,9 +193,9 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c
         lock (_sync)
         {
             EnsureOpen();
-            byte[] report = Ft260ReportProtocol.CreateI2cStatusReport();
+            byte[] report = Tf260Reports.CreateI2cStatusReport();
             _stream!.GetFeature(report);
-            return Ft260ReportProtocol.ParseI2cStatus(report);
+            return Tf260Reports.ParseI2cStatus(report);
         }
     }
 
@@ -205,7 +205,7 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c
     {
         try
         {
-            Ft260ReportProtocol.ValidateI2cOutputReport(report);
+            Tf260Reports.ValidateI2cOutputReport(report.ToArray());
         }
         catch (Ft260Exception exception)
         {

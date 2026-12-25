@@ -51,20 +51,20 @@ public sealed class Ft260BehaviorTests
         Assert.AreEqual(3, command.Length);
         CollectionAssert.AreEqual(new byte[] { 0xA1, 0x03, 0x03 }, command);
 
-        byte[] i2cRequest = Ft260ReportProtocol.BuildI2cReadRequest(
-            0x60, 0x1234, Ft260I2cFlags.RepeatedStartAndStop);
+        byte[] i2cRequest = Tf260Reports.CreateI2cReadReport(
+            0x60, Ft260I2cFlags.RepeatedStartAndStop, 0x1234);
         CollectionAssert.AreEqual(new byte[] { 0xC2, 0x60, 0x07, 0x34, 0x12 }, i2cRequest);
 
-        byte[] i2cWrite = Ft260ReportProtocol.BuildI2cDataReport(
-            0x60, [0xAA, 0xBB], Ft260I2cFlags.StartAndStop);
+        byte[] i2cWrite = Tf260Reports.CreateI2cWriteReport(
+            0x60, Ft260I2cFlags.StartAndStop, [0xAA, 0xBB]);
         CollectionAssert.AreEqual(new byte[] { 0xD0, 0x60, 0x06, 0x02, 0xAA, 0xBB }, i2cWrite);
         CollectionAssert.AreEqual(new byte[] { 0xAA, 0xBB },
-            Ft260ReportProtocol.ParseI2cDataReport([0xD0, 0x02, 0xAA, 0xBB], 2));
+            Tf260Reports.ParseI2cInputReport([0xD0, 0x02, 0xAA, 0xBB], 2));
         CollectionAssert.AreEqual(new byte[] { 0x01, 0x02, 0x03, 0x04, 0x05 },
-            Ft260ReportProtocol.ParseI2cDataReport([0xD2, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05], 5));
-        Ft260ReportProtocol.ValidateI2cOutputReport([0xD2, 0x60, 0x06, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05]);
+            Tf260Reports.ParseI2cInputReport([0xD2, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05], 5));
+        Tf260Reports.ValidateI2cOutputReport([0xD2, 0x60, 0x06, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05]);
         Assert.Throws<Ft260Exception>(() =>
-            Ft260ReportProtocol.ParseI2cDataReport([0xD0, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05], 5));
+            Tf260Reports.ParseI2cInputReport([0xD0, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05], 5));
 
         byte[] uartWrite = Tf260Reports.CreateUartWriteReport([0x31, 0x32]);
         CollectionAssert.AreEqual(new byte[] { 0xF0, 0x02, 0x31, 0x32 }, uartWrite);
@@ -112,7 +112,7 @@ public sealed class Ft260BehaviorTests
         Assert.AreEqual((byte)0x81, gpioOutput[3]);
 
         byte[] i2c = [0xC0, 0x61, 0x64, 0x00, 0x00];
-        Ft260I2cStatus i2cStatus = Ft260ReportProtocol.ParseI2cStatus(i2c);
+        Ft260I2cStatus i2cStatus = Tf260Reports.ParseI2cStatus(i2c);
         Assert.IsTrue(i2cStatus.ControllerBusy);
         Assert.AreEqual((ushort)100, i2cStatus.ClockKhz);
 
@@ -133,7 +133,7 @@ public sealed class Ft260BehaviorTests
         Assert.IsTrue(interrupt.RingIndicatorInterrupt);
         Assert.IsTrue(interrupt.RingIndicator);
         Assert.Throws<Ft260Exception>(() => Tf260Reports.ParseSystemStatus([0xA1, .. new byte[14]]));
-        Assert.Throws<Ft260Exception>(() => Ft260ReportProtocol.ParseI2cStatus([0xC0, 0, 0, 0]));
+        Assert.Throws<Ft260Exception>(() => Tf260Reports.ParseI2cStatus([0xC0, 0, 0, 0]));
         Assert.Throws<Ft260Exception>(() => Ft260ReportProtocol.ParseUartInterruptStatus([0xB1, 0]));
     }
 

@@ -1,3 +1,5 @@
+using FT260.Reports;
+
 namespace FT260;
 
 public sealed partial class Ft260
@@ -93,10 +95,10 @@ public sealed partial class Ft260
 
         DiscardPendingInputReports();
 
-        byte[] request = Ft260ReportProtocol.BuildI2cReadRequest(
+        byte[] request = Tf260Reports.CreateI2cReadReport(
             address,
-            readLength,
-            repeatedStart ? Ft260I2cFlags.RepeatedStartAndStop : Ft260I2cFlags.StartAndStop);
+            repeatedStart ? Ft260I2cFlags.RepeatedStartAndStop : Ft260I2cFlags.StartAndStop,
+            checked((ushort)readLength));
 
         if (!repeatedStart && PreTransferDelayMs > 0)
             Thread.Sleep(PreTransferDelayMs);
@@ -133,7 +135,7 @@ public sealed partial class Ft260
             byte[] payload;
             try
             {
-                payload = Ft260ReportProtocol.ParseI2cDataReport(inputReport, remainingLength);
+                payload = Tf260Reports.ParseI2cInputReport(inputReport, remainingLength);
             }
             catch (Ft260Exception exception)
             {

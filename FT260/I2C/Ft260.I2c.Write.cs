@@ -1,3 +1,5 @@
+using FT260.Reports;
+
 namespace FT260;
 
 public sealed partial class Ft260
@@ -160,10 +162,10 @@ public sealed partial class Ft260
     {
         EnsureOpen();
 
-        byte[] report = Ft260ReportProtocol.BuildI2cDataReport(
+        byte[] report = Tf260Reports.CreateI2cWriteReport(
             address,
-            writePayload,
-            transferCondition);
+            transferCondition,
+            writePayload);
 
         if (PreTransferDelayMs > 0)
             Thread.Sleep(PreTransferDelayMs);
