@@ -1,3 +1,5 @@
+using FT260.Interfaces;
+
 namespace FT260;
 
 public sealed partial class Ft260

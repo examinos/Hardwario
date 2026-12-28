@@ -1,4 +1,5 @@
 using FT260;
+using FT260.Interfaces;
 using MCP4725;
 
 namespace MCP4725.Tests;

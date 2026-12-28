@@ -1,4 +1,4 @@
-namespace FT260;
+namespace FT260.Interfaces;
 
 /// <summary>Selects one of the Bridge module's I2C mux branches.</summary>
 public enum Ft260I2cChannel : byte

@@ -1,4 +1,5 @@
-﻿using FT260.Reports;
+﻿using FT260.Interfaces;
+using FT260.Reports;
 using FT260.Types;
 using HidSharp;
 using System.Collections.Concurrent;

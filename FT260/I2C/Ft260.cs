@@ -1,9 +1,10 @@
 ﻿using HidSharp;
 using FT260.Reports;
 using FT260.Types;
+using FT260.Interfaces;
 
 namespace FT260;
-public sealed partial class Ft260 : IDisposable, IFt260I2c
+public sealed partial class Ft260 : IDisposable, IFt260I2c, IFt260SystemStatus
 {
     public const int DefaultVid = 0x0403;
     public const int DefaultPid = 0x6030;
@@ -152,29 +153,6 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c
         Close();
     }
 
-    /// <summary>Reads and decodes A0 Chip Version as a typed result.</summary>
-    public Ft260ChipVersion GetChipVersion()
-    {
-        lock (_sync)
-        {
-            EnsureOpen();
-            byte[] report = Tf260Reports.CreateChipVersionReport();
-            GetFeature(report);
-            return Tf260Reports.ParseChipVersion(report);
-        }
-    }
-
-    /// <summary>Reads and decodes the A1 system-status feature report.</summary>
-    public Ft260SystemStatus GetSystemStatus()
-    {
-        lock (_sync)
-        {
-            EnsureOpen();
-            byte[] report = Tf260Reports.CreateSystemStatusReport();
-            GetFeature(report);
-            return Tf260Reports.ParseSystemStatus(report);
-        }
-    }
 
     public void ResetI2c()
     {

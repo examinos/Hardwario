@@ -1,4 +1,5 @@
 using FT260;
+using FT260.Interfaces;
 using INA219;
 
 namespace INA219.Tests;

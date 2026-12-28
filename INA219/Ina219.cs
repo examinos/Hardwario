@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using FT260;
+using FT260.Interfaces;
 
 namespace INA219;
 
