@@ -174,24 +174,24 @@ public sealed class Ft260BehaviorTests
         stream.InputReports.Enqueue([0xB1, 0x01, 0x0F]);
         stream.InputReports.Enqueue([0xF0, 0x01, 0x42]);
         using var driver = CreateUartDriver(stream);
-        driver.SetMode(Ft260UartFlowControl.XonXoff);
+        driver.SetUartMode(Ft260UartFlowControl.XonXoff);
 
         Assert.AreEqual(Ft260UartFlowControl.NoFlowControl, driver.GetSystemStatus().UartMode);
-        Assert.AreEqual((uint)9600, driver.GetUartStatus().BaudRate);
-        Ft260UartDcdRiStatus modemStatus = driver.GetModemStatus();
+        Assert.AreEqual((uint)9600, driver.GetUartSettings().BaudRate);
+        Ft260UartDcdRiStatus modemStatus = driver.GetDcdRiStatus();
         Assert.IsTrue((modemStatus & Ft260UartDcdRiStatus.Dcd) != 0);
         Assert.IsTrue((modemStatus & Ft260UartDcdRiStatus.Ri) != 0);
         CollectionAssert.AreEqual(new byte[] { 0xA1, 0xE0, 0xE2 }, stream.FeatureRequestIds.ToArray());
         CollectionAssert.AreEqual(new byte[] { 0xA1, 0x03, 0x03, 0x00 }, stream.FeatureReports.Single()[..4]);
         Assert.AreEqual(1, driver.Read(new byte[1]));
-        Assert.IsTrue(driver.TryReadInterruptReport(out Ft260UartInterruptStatus? interrupt));
+        Assert.IsTrue(driver.TryReadInterruptStatus(out Ft260UartInterruptStatus? interrupt));
         Assert.IsNotNull(interrupt);
         Assert.IsTrue(interrupt.ExternalInterrupt);
         Assert.IsTrue(interrupt.DcdInterrupt);
         Assert.IsTrue(interrupt.Dcd);
         Assert.IsTrue(interrupt.RingIndicatorInterrupt);
         Assert.IsTrue(interrupt.RingIndicator);
-        Assert.IsFalse(driver.TryReadInterruptReport(out _));
+        Assert.IsFalse(driver.TryReadInterruptStatus(out _));
     }
 
     [TestMethod]
@@ -343,16 +343,16 @@ public sealed class Ft260BehaviorTests
     }
 
     [TestMethod]
-    public void UartSetModeWritesRequestAndUpdatesConfiguration()
+    public void SetUartModeWritesRequestAndUpdatesConfiguration()
     {
         var stream = new FakeHidStream();
         using var driver = CreateUartDriver(stream);
 
-        driver.SetMode(Ft260UartFlowControl.XonXoff);
+        driver.SetUartMode(Ft260UartFlowControl.XonXoff);
 
         Assert.AreEqual(Ft260UartFlowControl.XonXoff, driver.Configuration.FlowControl);
         CollectionAssert.AreEqual(new byte[] { 0xA1, 0x03, 0x03, 0x00 }, stream.FeatureReports.Single()[..4]);
-        Assert.Throws<ArgumentOutOfRangeException>(() => driver.SetMode((Ft260UartFlowControl)0xFF));
+        Assert.Throws<ArgumentOutOfRangeException>(() => driver.SetUartMode((Ft260UartFlowControl)0xFF));
     }
 
     [TestMethod]

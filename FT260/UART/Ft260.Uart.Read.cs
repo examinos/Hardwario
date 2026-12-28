@@ -5,6 +5,26 @@ namespace FT260;
 
 public sealed partial class Ft260Uart
 {
+    /// <summary>Reads the next raw input report on the UART HID interface.</summary>
+    /// <remarks>This consumes the next report, including UART data or interrupt reports.</remarks>
+    public byte[] ReadRawReport()
+    {
+        lock (_readSync)
+        {
+            HidStream stream;
+            lock (_sync)
+            {
+                EnsureUartOpen();
+                stream = _stream!;
+            }
+
+            byte[] report = stream.Read();
+            if (report.Length == 0 || !Tf260Reports.IsKnownReportId(report[0]))
+                throw new Ft260Exception("The FT260 returned an unknown or empty HID report.");
+            return report;
+        }
+    }
+
     /// <summary>
     /// Reads up to <paramref name="buffer"/>. Waits for at least one UART report when no buffered
     /// data is available, then returns any remaining bytes from that report on subsequent calls.

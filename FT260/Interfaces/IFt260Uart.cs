@@ -1,6 +1,6 @@
 using FT260.Types;
 
-namespace FT260;
+namespace FT260.Interfaces;
 
 /// <summary>UART transport for an FT260 device.</summary>
 public interface IFt260Uart : IDisposable
@@ -20,17 +20,17 @@ public interface IFt260Uart : IDisposable
     /// <summary>Applies UART baud, frame format, and flow-control settings.</summary>
     void Configure(Ft260UartConfiguration configuration);
 
-    /// <summary>Sets UART mode independently using system request 0x03.</summary>
-    void SetMode(Ft260UartFlowControl mode);
+    /// <summary>Sets UART flow control independently using system request 0x03.</summary>
+    void SetUartMode(Ft260UartFlowControl mode);
 
     /// <summary>Reads the decoded system status from feature report A1.</summary>
     Ft260SystemStatus GetSystemStatus();
 
     /// <summary>Reads the decoded UART configuration from feature report E0.</summary>
-    Ft260UartSettings GetUartStatus();
+    Ft260UartSettings GetUartSettings();
 
     /// <summary>Reads the DCD and ring-indicator state from feature report E2.</summary>
-    Ft260UartDcdRiStatus GetModemStatus();
+    Ft260UartDcdRiStatus GetDcdRiStatus();
 
     /// <summary>Reads the next raw input report.</summary>
     byte[] ReadRawReport();
@@ -38,8 +38,8 @@ public interface IFt260Uart : IDisposable
     /// <summary>Writes a raw UART data report (F0-FE).</summary>
     void WriteRawReport(ReadOnlySpan<byte> report);
 
-    /// <summary>Dequeues a parsed UART interrupt report received while reading UART data.</summary>
-    bool TryReadInterruptReport(out Ft260UartInterruptStatus? report);
+    /// <summary>Dequeues a parsed UART interrupt status report.</summary>
+    bool TryReadInterruptStatus(out Ft260UartInterruptStatus? report);
 
     /// <summary>Writes supplied bytes to the UART.</summary>
     void Write(ReadOnlySpan<byte> data);
@@ -51,5 +51,5 @@ public interface IFt260Uart : IDisposable
     byte[] Read();
 
     /// <summary>Sets or clears the UART break condition.</summary>
-    void SetBreak(bool enabled);
+    void SetUartBreaking(bool breaking);
 }

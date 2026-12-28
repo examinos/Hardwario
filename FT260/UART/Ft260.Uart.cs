@@ -1,3 +1,4 @@
+using FT260.Interfaces;
 using FT260.Reports;
 using FT260.Types;
 using HidSharp;
@@ -9,8 +10,6 @@ namespace FT260;
 /// <summary>
 /// UART transport for the FT260's separate USB HID UART interface (interface 1).
 /// Owns its HID stream and can be used alongside an <see cref="Ft260"/> I2C interface.
-/// The Bridge Module routes this single UART to its UART pin headers; it does not provide
-/// independent UART ports or UART address handling.
 /// </summary>
 public sealed partial class Ft260Uart : IFt260Uart
 {
@@ -150,7 +149,7 @@ public sealed partial class Ft260Uart : IFt260Uart
 
     /// <summary>Sets the UART mode using the A1 request 0x03 described in AN_394 §4.4.5.</summary>
     /// <param name="mode">Disabled (UART pins become GPIO), RTS/CTS, DTR/DSR, XON/XOFF, or no flow control.</param>
-    public void SetMode(Ft260UartFlowControl mode)
+    public void SetUartMode(Ft260UartFlowControl mode)
     {
         if (!Enum.IsDefined(mode))
             throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unsupported FT260 UART mode.");
@@ -163,92 +162,6 @@ public sealed partial class Ft260Uart : IFt260Uart
             _configuration = _configuration with { FlowControl = mode };
         }
     }
-
-    /// <summary>Reads and decodes the A1 system-status feature report on the UART HID interface.</summary>
-    public Ft260SystemStatus GetSystemStatus()
-    {
-        lock (_sync)
-        {
-            EnsureUartOpen();
-            byte[] report = Tf260Reports.CreateSystemStatusReport();
-            GetFeature(report);
-            return Tf260Reports.ParseSystemStatus(report);
-        }
-    }
-
-    /// <summary>Reads and decodes the E0 UART settings feature report.</summary>
-    public Ft260UartSettings GetUartStatus()
-    {
-        lock (_sync)
-        {
-            EnsureUartOpen();
-            byte[] report = Tf260Reports.CreateUartSettingsReport();
-            GetFeature(report);
-            return Tf260Reports.ParseUartSettings(report);
-        }
-    }
-
-    /// <summary>Reads and decodes the E2 DCD and ring-indicator feature report.</summary>
-    public Ft260UartDcdRiStatus GetModemStatus()
-    {
-        lock (_sync)
-        {
-            EnsureUartOpen();
-            byte[] report = Tf260Reports.CreateUartDcdRiStatusReport();
-            GetFeature(report);
-            return Tf260Reports.ParseUartDcdRiStatus(report);
-        }
-    }
-
-    /// <summary>Reads the next raw input report on the UART HID interface.</summary>
-    /// <remarks>This consumes the next report, including UART data or interrupt reports.</remarks>
-    public byte[] ReadRawReport()
-    {
-        lock (_readSync)
-        {
-            HidStream stream;
-            lock (_sync)
-            {
-                EnsureUartOpen();
-                stream = _stream!;
-            }
-
-            byte[] report = stream.Read();
-            if (report.Length == 0 || !Tf260Reports.IsKnownReportId(report[0]))
-                throw new Ft260Exception("The FT260 returned an unknown or empty HID report.");
-            return report;
-        }
-    }
-
-    /// <summary>Writes a raw UART data report (F0-FE) to the UART HID interface.</summary>
-    public void WriteRawReport(ReadOnlySpan<byte> report)
-    {
-        try
-        {
-            _ = Tf260Reports.ParseUartInputReport(report.ToArray());
-        }
-        catch (Ft260Exception exception)
-        {
-            throw new ArgumentException(exception.Message, nameof(report), exception);
-        }
-
-        lock (_writeSync)
-        {
-            HidStream stream;
-            lock (_sync)
-            {
-                EnsureUartOpen();
-                stream = _stream!;
-            }
-
-            byte[] copy = report.ToArray();
-            stream.Write(copy, 0, copy.Length);
-        }
-    }
-
-    /// <summary>Dequeues a parsed B1 UART interrupt report received while reading UART data.</summary>
-    public bool TryReadInterruptReport(out Ft260UartInterruptStatus? report) =>
-        _pendingInterruptReports.TryDequeue(out report);
 
     /// <summary>Applies UART baud, frame format, and flow-control settings.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The configuration contains an unsupported field value.</exception>
