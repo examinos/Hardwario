@@ -32,24 +32,37 @@ public sealed class Ft260HardwareTests
     }
 
     [TestMethod]
-    public void SetBridgeLedTogglesAndRestoresPhysicalLed()
+    public void SetGpioStateTogglesAndRestoresPhysicalGpioH()
     {
         using Ft260 bridge = OpenBridge();
-        bool originalState = bridge.GetBridgeLed();
+        Ft260GpioState original = bridge.GetGpioState();
+        bool originalState = (original.ExtendedValues & Ft260GpioEx.GpioH) != 0;
         bool toggledState = !originalState;
+
+        Ft260GpioState toggled = original with
+        {
+            ExtendedValues = toggledState
+                ? original.ExtendedValues | Ft260GpioEx.GpioH
+                : original.ExtendedValues & ~Ft260GpioEx.GpioH,
+            ExtendedDirections = original.ExtendedDirections | Ft260GpioEx.GpioH
+        };
 
         try
         {
-            bridge.SetBridgeLed(toggledState);
-            Assert.AreEqual(toggledState, bridge.GetBridgeLed(), "The bridge LED did not change state.");
+            bridge.SetGpioState(toggled);
+            Ft260GpioState afterToggle = bridge.GetGpioState();
+            Assert.AreEqual(toggledState, (afterToggle.ExtendedValues & Ft260GpioEx.GpioH) != 0,
+                "The GPIOH output did not change state.");
             Thread.Sleep(TimeSpan.FromMilliseconds(500));
         }
         finally
         {
-            bridge.SetBridgeLed(originalState);
+            bridge.SetGpioState(original);
         }
 
-        Assert.AreEqual(originalState, bridge.GetBridgeLed(), "The bridge LED was not restored to its original state.");
+        Ft260GpioState afterRestore = bridge.GetGpioState();
+        Assert.AreEqual(originalState, (afterRestore.ExtendedValues & Ft260GpioEx.GpioH) != 0,
+            "GPIOH was not restored to its original state.");
     }
 
     private static Ft260 OpenBridge()

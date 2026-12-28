@@ -4,7 +4,7 @@ using FT260.Types;
 using FT260.Interfaces;
 
 namespace FT260;
-public sealed partial class Ft260 : IDisposable, IFt260I2c, IFt260SystemStatus
+public sealed partial class Ft260 : IDisposable, IFt260I2c, IFt260SystemStatus, IFt260Gpio
 {
     public const int DefaultVid = 0x0403;
     public const int DefaultPid = 0x6030;
