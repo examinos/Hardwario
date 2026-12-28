@@ -6,7 +6,7 @@ public sealed partial class Ft260
 {
     private const byte I2cMuxAddress = 0x70;
 
-    /// <summary>Selects one branch of the Bridge module's I2C mux.</summary>
+    /// <summary>Selects one branch of the I2C mux.</summary>
     /// <param name="channel">The branch to select.</param>
     /// <exception cref="ArgumentOutOfRangeException">The channel is not supported.</exception>
     public void SelectChannel(Ft260I2cChannel channel)

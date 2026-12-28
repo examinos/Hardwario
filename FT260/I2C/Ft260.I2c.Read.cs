@@ -5,6 +5,21 @@ namespace FT260;
 
 public sealed partial class Ft260
 {
+    /// <summary>Reads the next raw input report from the I2C HID interface.</summary>
+    /// <remarks>Using this method directly can consume a report awaited by a high-level I2C operation.</remarks>
+    public byte[] ReadRawReport()
+    {
+        lock (_sync)
+        {
+            EnsureOpen();
+            byte[] report = _stream!.Read();
+            if (report.Length == 0 || !Tf260Reports.IsKnownReportId(report[0]))
+                throw new Ft260Exception("The FT260 returned an unknown or empty HID report.");
+            return report;
+        }
+    }
+
+    /// <summary>Reads exactly <paramref name="readLength"/> bytes from a 7-bit I2C address.</summary>
     public byte[] Read(
         byte address,
         int readLength)

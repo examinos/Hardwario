@@ -5,6 +5,28 @@ namespace FT260;
 
 public sealed partial class Ft260
 {
+    /// <summary>Sends a raw C2 or D0-DE I2C output report.</summary>
+    /// <remarks>Using this method bypasses high-level transaction sequencing and I2C completion/status checks.</remarks>
+    public void WriteRawReport(ReadOnlySpan<byte> report)
+    {
+        try
+        {
+            Tf260Reports.ValidateI2cOutputReport(report.ToArray());
+        }
+        catch (Ft260Exception exception)
+        {
+            throw new ArgumentException(exception.Message, nameof(report), exception);
+        }
+
+        lock (_sync)
+        {
+            EnsureOpen();
+            byte[] copy = report.ToArray();
+            _stream!.Write(copy, 0, copy.Length);
+        }
+    }
+
+    /// <summary>Writes a payload to a 7-bit I2C address.</summary>
     public void Write(
         byte address,
         ReadOnlySpan<byte> data)

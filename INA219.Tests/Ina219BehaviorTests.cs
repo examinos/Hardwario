@@ -1,4 +1,6 @@
+using FT260;
 using FT260.Interfaces;
+using FT260.Types;
 using INA219;
 
 namespace INA219.Tests;
@@ -170,6 +172,16 @@ internal sealed class FakeI2cTransport : IFt260I2c
     public List<byte[]> RegisterSelectors { get; } = [];
     public List<Ft260I2cChannel> SelectedChannels { get; } = [];
     public Queue<byte[]> ReadResults { get; } = new();
+
+    public void ResetI2c() { }
+
+    public void SetI2cClock(int clockKhz) { }
+
+    public Ft260I2cStatus GetI2cStatus() => throw new NotSupportedException();
+
+    public byte[] ReadRawReport() => throw new NotSupportedException();
+
+    public void WriteRawReport(ReadOnlySpan<byte> report) => throw new NotSupportedException();
 
     public void SelectChannel(Ft260I2cChannel channel) => SelectedChannels.Add(channel);
 

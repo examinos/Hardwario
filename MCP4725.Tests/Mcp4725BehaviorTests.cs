@@ -1,5 +1,6 @@
 using FT260;
 using FT260.Interfaces;
+using FT260.Types;
 using MCP4725;
 
 namespace MCP4725.Tests;
@@ -131,7 +132,7 @@ public sealed class Mcp4725BehaviorTests
     public void FindMcp4725AddressSkipsAddressNackAndReturnsRespondingDevice()
     {
         var transport = new FakeI2cTransport();
-        transport.ReadFailures.Enqueue(new Ft260I2cException(new Ft260I2cStatus(0x04)));
+        transport.ReadFailures.Enqueue(new Ft260I2cException(new Ft260I2cStatus(Ft260I2cBusStatus.AddressNack)));
         transport.ReadResults.Enqueue([0x80, 0x80, 0x00]);
 
         byte address = Mcp4725.FindMcp4725Address(transport);
@@ -149,6 +150,16 @@ internal sealed class FakeI2cTransport : IFt260I2c
     public List<Ft260I2cChannel> SelectedChannels { get; } = [];
     public Queue<byte[]> ReadResults { get; } = new();
     public Queue<Exception> ReadFailures { get; } = new();
+
+    public void ResetI2c() { }
+
+    public void SetI2cClock(int clockKhz) { }
+
+    public Ft260I2cStatus GetI2cStatus() => throw new NotSupportedException();
+
+    public byte[] ReadRawReport() => throw new NotSupportedException();
+
+    public void WriteRawReport(ReadOnlySpan<byte> report) => throw new NotSupportedException();
 
     public void SelectChannel(Ft260I2cChannel channel) => SelectedChannels.Add(channel);
 

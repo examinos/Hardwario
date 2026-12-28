@@ -1,6 +1,8 @@
+using FT260.Types;
+
 namespace FT260.Interfaces;
 
-/// <summary>Selects one of the Bridge module's I2C mux branches.</summary>
+/// <summary>Selects one of an I2C mux's supported branches.</summary>
 public enum Ft260I2cChannel : byte
 {
     /// <summary>Selects I2C branch 0.</summary>
@@ -18,7 +20,22 @@ public enum Ft260I2cChannel : byte
 /// </summary>
 public interface IFt260I2c
 {
-    /// <summary>Selects a Bridge I2C mux branch. The selection remains active until changed or the mux is reset.</summary>
+    /// <summary>Resets the I2C controller.</summary>
+    void ResetI2c();
+
+    /// <summary>Sets the I2C clock speed in kHz.</summary>
+    void SetI2cClock(int clockKhz);
+
+    /// <summary>Reads the current I2C controller and bus status.</summary>
+    Ft260I2cStatus GetI2cStatus();
+
+    /// <summary>Reads the next raw C2, D0-DE, or interrupt input report.</summary>
+    byte[] ReadRawReport();
+
+    /// <summary>Sends a raw C2 or D0-DE I2C output report.</summary>
+    void WriteRawReport(ReadOnlySpan<byte> report);
+
+    /// <summary>Selects an I2C mux branch. The selection remains active until changed or the mux is reset.</summary>
     /// <param name="channel">The branch to select.</param>
     /// <exception cref="ArgumentOutOfRangeException">The channel is not supported.</exception>
     /// <exception cref="IOException">The transport fails.</exception>
