@@ -1,3 +1,4 @@
+using FT260;
 using FT260.Interfaces;
 
 namespace FT260.Sensors;
@@ -72,19 +73,41 @@ public sealed class Tmp112 : IDisposable
 
         try
         {
-            SelectChannel();
-
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
                 switch (_state)
                 {
+                    case Tmp112State.Error:
+                    {
+                        _temperatureValid = false;
+                        _measurementActive = false;
+
+                        SensorEvent?.Invoke(this, Tmp112Event.Error);
+
+                        _state = Tmp112State.Initialize;
+
+                        return false;
+                    }
+
                     case Tmp112State.Initialize:
                     {
                         _state = Tmp112State.Error;
 
-                        WriteRegister16(ConfigurationRegister, 0x0180);
+                        try
+                        {
+                            _i2c.WriteRegister16(
+                                _channel,
+                                _address,
+                                ConfigurationRegister,
+                                0x0180);
+                        }
+                        catch (Exception ex) when (
+                            ex is IOException or TimeoutException or Ft260Exception)
+                        {
+                            continue;
+                        }
 
                         _state = Tmp112State.Measure;
 
@@ -99,7 +122,19 @@ public sealed class Tmp112 : IDisposable
                     {
                         _state = Tmp112State.Error;
 
-                        WriteRegister8(ConfigurationRegister, 0x81);
+                        try
+                        {
+                            _i2c.WriteRegister8(
+                                _channel,
+                                _address,
+                                ConfigurationRegister,
+                                0x81);
+                        }
+                        catch (Exception ex) when (
+                            ex is IOException or TimeoutException or Ft260Exception)
+                        {
+                            continue;
+                        }
 
                         _state = Tmp112State.Read;
 
@@ -114,15 +149,26 @@ public sealed class Tmp112 : IDisposable
                     {
                         _state = Tmp112State.Error;
 
-                        byte configuration =
-                            ReadRegister8(ConfigurationRegister);
+                        try
+                        {
+                            byte configuration = _i2c.ReadRegister8(
+                                _channel,
+                                _address,
+                                ConfigurationRegister);
 
-                        if ((configuration & 0x81) != 0x81)
-                            throw new IOException(
-                                "TMP112 conversion is not ready.");
+                            if ((configuration & 0x81) != 0x81)
+                                continue;
 
-                        _temperatureRegister =
-                            ReadRegister16(TemperatureRegister);
+                            _temperatureRegister = _i2c.ReadRegister16(
+                                _channel,
+                                _address,
+                                TemperatureRegister);
+                        }
+                        catch (Exception ex) when (
+                            ex is IOException or TimeoutException or Ft260Exception)
+                        {
+                            continue;
+                        }
 
                         _temperatureValid = true;
                         _state = Tmp112State.Update;
@@ -142,8 +188,8 @@ public sealed class Tmp112 : IDisposable
                     }
 
                     default:
-                        throw new IOException(
-                            "TMP112 entered an invalid state.");
+                        _state = Tmp112State.Error;
+                        break;
                 }
             }
         }
@@ -151,16 +197,6 @@ public sealed class Tmp112 : IDisposable
         {
             _state = Tmp112State.Initialize;
             throw;
-        }
-        catch (Exception ex) when (
-            ex is IOException or TimeoutException)
-        {
-            _temperatureValid = false;
-            _state = Tmp112State.Initialize;
-
-            SensorEvent?.Invoke(this, Tmp112Event.Error);
-
-            return false;
         }
         finally
         {
@@ -261,33 +297,6 @@ public sealed class Tmp112 : IDisposable
         }
     }
 
-    private void SelectChannel()
-    {
-        if (_channel is { } channel)
-            _i2c.SelectChannel(channel);
-    }
-
-    private void WriteRegister8(byte register, byte value) =>
-        _i2c.Write(_address, [register, value]);
-
-    private void WriteRegister16(byte register, ushort value) =>
-        _i2c.Write(_address,
-        [
-            register,
-            (byte)(value >> 8),
-            (byte)value
-        ]);
-
-    private byte ReadRegister8(byte register) =>
-        _i2c.WriteRead(_address, [register], 1)[0];
-
-    private ushort ReadRegister16(byte register)
-    {
-        byte[] data = _i2c.WriteRead(_address, [register], 2);
-
-        return (ushort)((data[0] << 8) | data[1]);
-    }
-
     private void ThrowIfDisposed()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -303,8 +312,11 @@ public sealed class Tmp112 : IDisposable
 
         _periodicCancellation?.Cancel();
 
-        SelectChannel();
-        WriteRegister16(ConfigurationRegister, 0x0180);
+        _i2c.WriteRegister16(
+            _channel,
+            _address,
+            ConfigurationRegister,
+            0x0180);
 
         _disposed = true;
     }

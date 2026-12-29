@@ -15,8 +15,7 @@ public enum Ft260I2cChannel : byte
 /// <summary>
 /// Minimal 7-bit I2C transport used by sensor drivers. Implementations must keep each
 /// <see cref="WriteRead(byte, ReadOnlySpan{byte}, int)"/> operation atomic with respect to other transfers.
-/// Channel selection is atomic as a single operation, but callers sharing the transport must also
-/// coordinate selection and subsequent sensor transfers as one sequence.
+/// Channel-aware operations must serialize channel selection and the following transfer as one operation.
 /// </summary>
 public interface IFt260I2c
 {
@@ -42,6 +41,24 @@ public interface IFt260I2c
     /// <exception cref="Ft260Exception">The FT260 reports an I2C error.</exception>
     /// <exception cref="TimeoutException">The transfer times out.</exception>
     void SelectChannel(Ft260I2cChannel channel);
+
+    /// <summary>Writes to an address, selecting the optional mux channel atomically with the transfer.</summary>
+    /// <param name="channel">The mux channel to select, or null to leave the current selection unchanged.</param>
+    /// <param name="address">The unshifted 7-bit target address.</param>
+    /// <param name="data">A non-empty payload.</param>
+    void WriteOnChannel(Ft260I2cChannel? channel, byte address, ReadOnlySpan<byte> data);
+
+    /// <summary>Performs a combined write/read, selecting the optional mux channel atomically with the transfer.</summary>
+    /// <param name="channel">The mux channel to select, or null to leave the current selection unchanged.</param>
+    /// <param name="address">The unshifted 7-bit target address.</param>
+    /// <param name="writeData">A non-empty command or register selector.</param>
+    /// <param name="readLength">The positive number of bytes to read.</param>
+    /// <returns>The bytes read, in device-defined order.</returns>
+    byte[] WriteReadOnChannel(
+        Ft260I2cChannel? channel,
+        byte address,
+        ReadOnlySpan<byte> writeData,
+        int readLength);
 
     /// <summary>Reads exactly <paramref name="readLength"/> bytes from a 7-bit I2C address.</summary>
     /// <param name="address">The unshifted 7-bit target address (0x00-0x7F).</param>

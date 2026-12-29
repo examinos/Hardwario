@@ -4,8 +4,9 @@
 exposed to sensor libraries through the documented, minimal `IFt260I2c` contract.
 The UART interface is exposed separately as `Ft260Uart` because the chip uses a
 dedicated USB HID interface for UART. Sensor libraries are separate projects:
-`MCP4725` and `INA219`. Each library has its own test project (`MCP4725.Tests`
-and `INA219.Tests`); `FT260.Tests` contains controller, I2C, and UART tests.
+`MCP4725`, `INA219`, and `TMP112`. Each sensor library has its own project and
+behavior tests (`MCP4725.Tests`, `INA219.Tests`, and `TMP112.Tests`); `FT260.Tests`
+contains controller, I2C, and UART tests.
 
 Create and open `Ft260Uart` to configure the UART (default 115200 8N1 with no
 flow control), then use `Write(ReadOnlySpan<byte>)` and `Read(Span<byte>)` for
@@ -16,10 +17,12 @@ more than one pin pair. This API does not provide UART device addressing or
 protocol-level framing. Use a higher-level protocol with coordinated transmitters
 if multiple devices share the UART RX line.
 
-Select a Bridge I2C branch with `IFt260I2c.SelectChannel(Ft260I2cChannel.Channel0)`
-or `Channel1`. Selection is written to the mux at address `0x70` and remains active
-until changed or reset. If multiple callers share the transport, synchronize branch
-selection together with the sensor transfer that follows it.
+Use `IFt260I2c.WriteOnChannel` or `WriteReadOnChannel` to select a Bridge I2C
+branch and perform its transfer atomically. Register-oriented drivers can use the
+`WriteRegister8`, `WriteRegister16`, `ReadRegister8`, and `ReadRegister16` helpers;
+each selects the mux branch at `0x70` immediately before its device transfer.
+`SelectChannel` remains available for explicit mux selection, but callers sharing
+the transport must not separate it from a later transfer without synchronization.
 
 `Ft260BehaviorTests` uses a fake HID stream and is safe to run without hardware.
 `Ft260HardwareTests` communicates with the physical FT260 bridge and is tagged

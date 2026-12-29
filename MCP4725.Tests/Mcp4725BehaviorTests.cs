@@ -144,6 +144,8 @@ public sealed class Mcp4725BehaviorTests
 
 internal sealed class FakeI2cTransport : IFt260I2c
 {
+    private readonly object _sync = new();
+
     public List<(byte Address, byte[] Data)> Writes { get; } = [];
     public List<byte> ReadAddresses { get; } = [];
     public List<int> ReadLengths { get; } = [];
@@ -161,18 +163,46 @@ internal sealed class FakeI2cTransport : IFt260I2c
 
     public void WriteRawReport(ReadOnlySpan<byte> report) => throw new NotSupportedException();
 
-    public void SelectChannel(Ft260I2cChannel channel) => SelectedChannels.Add(channel);
+    public void SelectChannel(Ft260I2cChannel channel)
+    {
+        lock (_sync)
+            SelectedChannels.Add(channel);
+    }
+
+    public void WriteOnChannel(Ft260I2cChannel? channel, byte address, ReadOnlySpan<byte> data)
+    {
+        lock (_sync)
+        {
+            if (channel is { } selectedChannel)
+                SelectedChannels.Add(selectedChannel);
+            Writes.Add((address, data.ToArray()));
+        }
+    }
+
+    public byte[] WriteReadOnChannel(
+        Ft260I2cChannel? channel,
+        byte address,
+        ReadOnlySpan<byte> writeData,
+        int readLength) =>
+        throw new NotSupportedException();
 
     public byte[] Read(byte address, int length)
     {
-        ReadAddresses.Add(address);
-        ReadLengths.Add(length);
-        if (ReadFailures.TryDequeue(out Exception? failure))
-            throw failure;
-        return ReadResults.Dequeue();
+        lock (_sync)
+        {
+            ReadAddresses.Add(address);
+            ReadLengths.Add(length);
+            if (ReadFailures.TryDequeue(out Exception? failure))
+                throw failure;
+            return ReadResults.Dequeue();
+        }
     }
 
-    public void Write(byte address, ReadOnlySpan<byte> data) => Writes.Add((address, data.ToArray()));
+    public void Write(byte address, ReadOnlySpan<byte> data)
+    {
+        lock (_sync)
+            Writes.Add((address, data.ToArray()));
+    }
 
     public byte[] WriteRead(byte address, ReadOnlySpan<byte> writeData, int readLength) =>
         throw new NotSupportedException();

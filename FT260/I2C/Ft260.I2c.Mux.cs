@@ -11,6 +11,12 @@ public sealed partial class Ft260
     /// <exception cref="ArgumentOutOfRangeException">The channel is not supported.</exception>
     public void SelectChannel(Ft260I2cChannel channel)
     {
+        lock (_sync)
+            SelectChannelWithoutLock(channel);
+    }
+
+    private void SelectChannelWithoutLock(Ft260I2cChannel channel)
+    {
         byte selection = channel switch
         {
             Ft260I2cChannel.Channel0 => 0x01,
@@ -18,6 +24,6 @@ public sealed partial class Ft260
             _ => throw new ArgumentOutOfRangeException(nameof(channel), channel, "Unsupported I2C mux channel.")
         };
 
-        Write(I2cMuxAddress, [selection]);
+        WriteI2cTransaction(I2cMuxAddress, [selection]);
     }
 }

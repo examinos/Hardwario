@@ -251,6 +251,54 @@ public sealed class Ft260BehaviorTests
     }
 
     [TestMethod]
+    public void RegisterWriteSelectsMuxChannelWithTheRegisterTransfer()
+    {
+        var stream = new FakeHidStream();
+        using var driver = CreateDriver(stream);
+
+        IFt260I2cMemoryExtensions.WriteRegister16(
+            driver,
+            Ft260I2cChannel.Channel1,
+            0x48,
+            0x01,
+            0x0180);
+
+        Assert.AreEqual(2, stream.OutputReports.Count);
+        CollectionAssert.AreEqual(
+            new byte[] { 0xD0, 0x70, 0x06, 0x01, 0x02 },
+            stream.OutputReports[0]);
+        CollectionAssert.AreEqual(
+            new byte[] { 0xD0, 0x48, 0x06, 0x03, 0x01, 0x01, 0x80 },
+            stream.OutputReports[1]);
+    }
+
+    [TestMethod]
+    public void RegisterReadSelectsMuxChannelAndDecodesBigEndianValue()
+    {
+        var stream = new FakeHidStream();
+        stream.Statuses.Enqueue(0x20);
+        stream.Statuses.Enqueue(0x60);
+        stream.Statuses.Enqueue(0x20);
+        stream.InputReports.Enqueue([0xD0, 0x02, 0x01, 0x90]);
+        using var driver = CreateDriver(stream);
+
+        ushort value = IFt260I2cMemoryExtensions.ReadRegister16(
+            driver,
+            Ft260I2cChannel.Channel1,
+            0x48,
+            0x00);
+
+        Assert.AreEqual((ushort)0x0190, value);
+        Assert.AreEqual(3, stream.OutputReports.Count);
+        CollectionAssert.AreEqual(
+            new byte[] { 0xD0, 0x70, 0x06, 0x01, 0x02 },
+            stream.OutputReports[0]);
+        CollectionAssert.AreEqual(
+            new byte[] { 0xC2, 0x48, 0x07, 0x02, 0x00 },
+            stream.OutputReports[2]);
+    }
+
+    [TestMethod]
     public void SelectChannelRejectsUnsupportedEnumValue()
     {
         var stream = new FakeHidStream();
