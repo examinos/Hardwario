@@ -4,17 +4,17 @@ namespace FT260.Sensors;
 public enum Tmp112State
 {
     /// <summary>The measurement sequence encountered an error.</summary>
-    Error,
+    Error = -1,
 
     /// <summary>The sensor must be initialized.</summary>
-    Initialize,
+    Initialize = 0,
 
     /// <summary>A one-shot conversion must be started.</summary>
-    Measure,
+    Measure = 1,
 
     /// <summary>The conversion result must be read.</summary>
-    Read,
+    Read = 2,
 
     /// <summary>A valid measurement is ready to be reported.</summary>
-    Update
+    Update = 3,
 }

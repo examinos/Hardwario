@@ -30,7 +30,7 @@ public sealed class Tmp112HardwareTests
                     continue;
                 }
 
-                using var sensor = new Tmp112(bridge, address, channel);
+                using var sensor = new Tmp112(bridge, channel, address);
                 bool measured = await sensor.MeasureAsync();
 
                 Assert.IsTrue(measured,

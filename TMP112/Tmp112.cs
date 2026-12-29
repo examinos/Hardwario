@@ -43,26 +43,22 @@ public sealed class Tmp112 : IDisposable
     /// <summary>
     /// Initializes a TMP112 driver using the specified I2C transport.
     /// </summary>
-    public Tmp112(
-        IFt260I2c i2c,
-        byte address = 0x48,
-        Ft260I2cChannel? channel = null)
+    public Tmp112(IFt260I2c i2c, Ft260I2cChannel? channel = null, byte address = 0x48)
     {
         _i2c = i2c ?? throw new ArgumentNullException(nameof(i2c));
 
         if (address is < 0x48 or > 0x4B)
             throw new ArgumentOutOfRangeException(nameof(address));
 
-        _address = address;
         _channel = channel;
+        _address = address;
     }
 
     /// <summary>
     /// Performs one temperature measurement using the original TMP112 state sequence.
     /// Returns false if another measurement is already running.
     /// </summary>
-    public async Task<bool> MeasureAsync(
-        CancellationToken cancellationToken = default)
+    public async Task<bool> MeasureAsync(CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
 
@@ -80,112 +76,91 @@ public sealed class Tmp112 : IDisposable
                 switch (_state)
                 {
                     case Tmp112State.Error:
-                    {
-                        _temperatureValid = false;
-                        _measurementActive = false;
+                        {
+                            _temperatureValid = false;
+                            _measurementActive = false;
 
-                        SensorEvent?.Invoke(this, Tmp112Event.Error);
+                            SensorEvent?.Invoke(this, Tmp112Event.Error);
 
-                        _state = Tmp112State.Initialize;
+                            _state = Tmp112State.Initialize;
 
-                        return false;
-                    }
+                            return false;
+                        }
 
                     case Tmp112State.Initialize:
-                    {
-                        _state = Tmp112State.Error;
-
-                        try
                         {
-                            _i2c.WriteRegister16(
-                                _channel,
-                                _address,
-                                ConfigurationRegister,
-                                0x0180);
+                            _state = Tmp112State.Error;
+
+                            try
+                            {
+                                _i2c.WriteRegister16(_channel, _address, ConfigurationRegister, 0x0180);
+                            }
+                            catch (Exception ex) when (ex is IOException or TimeoutException or Ft260Exception)
+                            {
+                                continue;
+                            }
+
+                            _state = Tmp112State.Measure;
+
+                            await Task.Delay(InitializationDelay, cancellationToken);
+
+                            break;
                         }
-                        catch (Exception ex) when (
-                            ex is IOException or TimeoutException or Ft260Exception)
-                        {
-                            continue;
-                        }
-
-                        _state = Tmp112State.Measure;
-
-                        await Task.Delay(
-                            InitializationDelay,
-                            cancellationToken);
-
-                        break;
-                    }
 
                     case Tmp112State.Measure:
-                    {
-                        _state = Tmp112State.Error;
-
-                        try
                         {
-                            _i2c.WriteRegister8(
-                                _channel,
-                                _address,
-                                ConfigurationRegister,
-                                0x81);
+                            _state = Tmp112State.Error;
+
+                            try
+                            {
+                                _i2c.WriteRegister8(_channel, _address, ConfigurationRegister, 0x81);
+                            }
+                            catch (Exception ex) when (ex is IOException or TimeoutException or Ft260Exception)
+                            {
+                                continue;
+                            }
+
+                            _state = Tmp112State.Read;
+
+                            await Task.Delay(MeasurementDelay, cancellationToken);
+
+                            break;
                         }
-                        catch (Exception ex) when (
-                            ex is IOException or TimeoutException or Ft260Exception)
-                        {
-                            continue;
-                        }
-
-                        _state = Tmp112State.Read;
-
-                        await Task.Delay(
-                            MeasurementDelay,
-                            cancellationToken);
-
-                        break;
-                    }
 
                     case Tmp112State.Read:
-                    {
-                        _state = Tmp112State.Error;
-
-                        try
                         {
-                            byte configuration = _i2c.ReadRegister8(
-                                _channel,
-                                _address,
-                                ConfigurationRegister);
+                            _state = Tmp112State.Error;
 
-                            if ((configuration & 0x81) != 0x81)
+                            try
+                            {
+                                byte configuration = _i2c.ReadRegister8(_channel, _address, ConfigurationRegister);
+
+                                if ((configuration & 0x81) != 0x81)
+                                    continue;
+
+                                _temperatureRegister = _i2c.ReadRegister16(_channel, _address, TemperatureRegister);
+                            }
+                            catch (Exception ex) when (ex is IOException or TimeoutException or Ft260Exception)
+                            {
                                 continue;
+                            }
 
-                            _temperatureRegister = _i2c.ReadRegister16(
-                                _channel,
-                                _address,
-                                TemperatureRegister);
+                            _temperatureValid = true;
+                            _state = Tmp112State.Update;
+
+                            break;
                         }
-                        catch (Exception ex) when (
-                            ex is IOException or TimeoutException or Ft260Exception)
-                        {
-                            continue;
-                        }
-
-                        _temperatureValid = true;
-                        _state = Tmp112State.Update;
-
-                        break;
-                    }
 
                     case Tmp112State.Update:
-                    {
-                        _measurementActive = false;
+                        {
+                            _measurementActive = false;
 
-                        SensorEvent?.Invoke(this, Tmp112Event.Update);
+                            SensorEvent?.Invoke(this, Tmp112Event.Update);
 
-                        _state = Tmp112State.Measure;
+                            _state = Tmp112State.Measure;
 
-                        return true;
-                    }
+                            return true;
+                        }
 
                     default:
                         _state = Tmp112State.Error;
@@ -312,11 +287,7 @@ public sealed class Tmp112 : IDisposable
 
         _periodicCancellation?.Cancel();
 
-        _i2c.WriteRegister16(
-            _channel,
-            _address,
-            ConfigurationRegister,
-            0x0180);
+        _i2c.WriteRegister16(_channel, _address, ConfigurationRegister, 0x0180);
 
         _disposed = true;
     }
