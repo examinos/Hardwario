@@ -14,7 +14,7 @@ public sealed class Ft260HardwareTests
     {
         using Ft260 bridge = OpenBridge();
 
-        Ft260ChipVersion chipVersion = bridge.GetChipVersion();
+        Ft260ChipVersion chipVersion = bridge.System.GetChipVersion();
 
         Assert.AreNotEqual((ushort)0, chipVersion.PartNumber);
     }
@@ -24,7 +24,7 @@ public sealed class Ft260HardwareTests
     {
         using Ft260 bridge = OpenBridge();
 
-        Ft260I2cStatus status = bridge.GetI2cStatus();
+        Ft260I2cStatus status = bridge.I2c.GetI2cStatus();
 
         Assert.AreEqual((ushort)100, status.ClockKhz, "The bridge was not initialized at 100 kHz.");
         Assert.IsFalse(status.ControllerBusy, "The I2C controller is unexpectedly busy.");
@@ -35,7 +35,7 @@ public sealed class Ft260HardwareTests
     public void SetGpioStateTogglesAndRestoresPhysicalGpioH()
     {
         using Ft260 bridge = OpenBridge();
-        Ft260GpioState original = bridge.GetGpioState();
+        Ft260GpioState original = bridge.Gpio.GetGpioState();
         bool originalState = (original.ExtendedValues & Ft260GpioEx.GpioH) != 0;
         bool toggledState = !originalState;
 
@@ -49,18 +49,18 @@ public sealed class Ft260HardwareTests
 
         try
         {
-            bridge.SetGpioState(toggled);
-            Ft260GpioState afterToggle = bridge.GetGpioState();
+            bridge.Gpio.SetGpioState(toggled);
+            Ft260GpioState afterToggle = bridge.Gpio.GetGpioState();
             Assert.AreEqual(toggledState, (afterToggle.ExtendedValues & Ft260GpioEx.GpioH) != 0,
                 "The GPIOH output did not change state.");
             Thread.Sleep(TimeSpan.FromMilliseconds(500));
         }
         finally
         {
-            bridge.SetGpioState(original);
+            bridge.Gpio.SetGpioState(original);
         }
 
-        Ft260GpioState afterRestore = bridge.GetGpioState();
+        Ft260GpioState afterRestore = bridge.Gpio.GetGpioState();
         Assert.AreEqual(originalState, (afterRestore.ExtendedValues & Ft260GpioEx.GpioH) != 0,
             "GPIOH was not restored to its original state.");
     }

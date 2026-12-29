@@ -1,8 +1,8 @@
-﻿using FT260.Types;
+﻿﻿using FT260.Types;
 
 namespace FT260.Reports
 {
-    public static partial class Tf260Reports
+    public static partial class Ft260Reports
     {
         public const int MaximumUartDataLength = 60;
 
@@ -42,6 +42,20 @@ namespace FT260.Reports
             return report;
         }
 
+        /// <summary>Validates a UART output data report (F0-FE, AN_394 section 4.6.2).</summary>
+        public static void ValidateUartOutputReport(byte[] report)
+        {
+            if (report.Length < 2 || report[0] is < 0xF0 or > 0xFE)
+                throw InvalidReport("Invalid UART output report header.");
+
+            int length = report[1];
+            int reportCapacity = (report[0] - 0xF0 + 1) * 4;
+
+            if (length is < 1 or > MaximumUartDataLength ||
+                length > reportCapacity ||
+                report.Length != reportCapacity + 2)
+                throw InvalidReport("Malformed UART output report length.");
+        }
 
         /// <summary>Parses a UART Input Report (AN_394 section 4.6.3).</summary>
         public static byte[] ParseUartInputReport(byte[] report) =>

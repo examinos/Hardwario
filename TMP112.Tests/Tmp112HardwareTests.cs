@@ -23,19 +23,19 @@ public sealed class Tmp112HardwareTests
             {
                 try
                 {
-                    _ = bridge.ReadRegister8(channel, address, 0x01);
+                    _ = bridge.I2c.ReadRegister8(channel, address, 0x01);
                 }
                 catch (Ft260I2cException exception) when (exception.Status.AddressNotAcknowledged)
                 {
                     continue;
                 }
 
-                using var sensor = new Tmp112(bridge, channel, address);
-                bool measured = await sensor.MeasureAsync();
+                using var sensor = new Tmp112(bridge.I2c, channel, address);
+                bool measured = await sensor.Measure();
 
                 Assert.IsTrue(measured,
                     $"TMP112 at 0x{address:X2} on {channel} did not complete a measurement.");
-                Assert.IsTrue(sensor.TryGetTemperatureCelsius(out float celsius),
+                Assert.IsTrue(sensor.GetTemperatureCelsius(out float celsius),
                     "TMP112 did not expose a valid Celsius measurement.");
                 Assert.IsTrue(float.IsFinite(celsius) && celsius is >= -55f and <= 125f,
                     $"TMP112 returned an implausible temperature: {celsius:F2} °C.");

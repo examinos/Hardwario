@@ -15,9 +15,9 @@ public sealed class Ina219HardwareTests
     public void Ina219RespondsOnChannel1ButNotChannel0()
     {
         using Ft260 bridge = OpenBridge();
-        var monitor = new Ina219(bridge);
+        var monitor = new Ina219(bridge.I2c);
 
-        bridge.SelectChannel(Ft260I2cChannel.Channel0);
+        bridge.I2c.SelectChannel(Ft260I2cChannel.Channel0);
         Ina219CommunicationException channel0Failure = Assert.Throws<Ina219CommunicationException>(
             () => monitor.ReadConfigurationRegister());
         Assert.IsInstanceOfType<Ft260I2cException>(channel0Failure.InnerException);
@@ -25,7 +25,7 @@ public sealed class Ina219HardwareTests
         Assert.IsTrue(channel0TransportFailure.Status.AddressNotAcknowledged,
             $"Expected no INA219 at address 0x{monitor.Address:X2} on channel 0, got status {channel0TransportFailure.Status}.");
 
-        bridge.SelectChannel(Ft260I2cChannel.Channel1);
+        bridge.I2c.SelectChannel(Ft260I2cChannel.Channel1);
         ushort configuration = monitor.ReadConfigurationRegister();
         Ina219ConfigurationFlags configurationFlags = monitor.ReadConfigurationFlags();
         ushort busVoltageRegister = monitor.ReadBusVoltageRegister();

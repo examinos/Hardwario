@@ -2,7 +2,7 @@
 
 Reference: [FTDI AN_394 User Guide for FT260, v1.3](https://www.ftdichip.com/Support/Documents/AppNotes/AN_394_User_Guide_for_FT260.pdf), especially sections 4.1-4.8. Offsets below include the report ID at byte 0.
 
-The report API, enums, and decoded status records are organized as individual source files in `Reports/`. `Reports/Ft260ReportProtocol.cs` contains report builders, validators, and parsers organized in the order of AN_394 sections 4.4-4.8. `Ft260` and `Ft260Uart` expose the HID transport and higher-level helpers. AN_394 specifies a maximum HID report size of 64 bytes including the ID; individual data report IDs select smaller payload capacities. Multi-byte numbers specified by the guide are little-endian.
+The report API, enums, and decoded status records are organized as individual source files in `Reports/`. `Reports/Ft260Reports.cs` and its partials contain report builders, validators, and parsers organized in the order of AN_394 sections 4.4-4.8. `Ft260` represents one physical device and exposes separate `I2c`, `Gpio`, `System`, and `Uart` capability objects. I2C, GPIO, and system operations share HID interface 0 internally; UART uses HID interface 1. The shared streams and lifecycle are implementation details of the composed HID transports, not inheritance exposed by the capability classes. AN_394 specifies a maximum HID report size of 64 bytes including the ID; individual data report IDs select smaller payload capacities. Multi-byte numbers specified by the guide are little-endian.
 
 ## Report ID catalog (AN_394 §4.3)
 

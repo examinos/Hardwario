@@ -1,90 +1,43 @@
+using FT260.Interfaces;
 using FT260.Reports;
 using FT260.Types;
 
 namespace FT260;
 
-public sealed partial class Ft260
+public sealed partial class Ft260I2c
 {
     /// <summary>Reads the next raw input report from the I2C HID interface.</summary>
     /// <remarks>Using this method directly can consume a report awaited by a high-level I2C operation.</remarks>
     public byte[] ReadRawReport()
     {
-        lock (_sync)
+        lock (_transport.Sync)
         {
-            EnsureOpen();
-            byte[] report = _stream!.Read();
-            if (report.Length == 0 || !Tf260Reports.IsKnownReportId(report[0]))
+            byte[] report = _transport.Stream.Read();
+            if (report.Length == 0 || !Ft260Reports.IsKnownReportId(report[0]))
                 throw new Ft260Exception("The FT260 returned an unknown or empty HID report.");
             return report;
         }
     }
 
     /// <summary>Reads exactly <paramref name="readLength"/> bytes from a 7-bit I2C address.</summary>
-    public byte[] Read(
-        byte address,
-        int readLength)
-    {
-        return Read(address, readLength, retryTransientFailure: false);
-    }
-
-    /// <summary>
-    /// Reads data and optionally retries once after a timeout or arbitration loss.
-    /// </summary>
+    /// <param name="channel">Optional mux channel selected atomically with the transfer.</param>
     public byte[] Read(
         byte address,
         int readLength,
-        bool retryTransientFailure)
+        Ft260I2cChannel? channel = null)
     {
         ValidateI2cAddress(address);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(readLength);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(readLength, ushort.MaxValue);
 
         byte[] readData = new byte[readLength];
-        lock (_sync)
+        lock (_transport.Sync)
         {
-            EnsureOpen();
-            ExecuteI2cReadWithRetry(address, readData, retryTransientFailure);
+            _transport.EnsureOpen();
+            SelectChannelIfRequested(channel);
+
+            ReadI2cTransaction(address, readData, repeatedStart: false);
             return readData;
-        }
-    }
-
-    /// <summary>Reads exactly the destination buffer's length without allocating a result array.</summary>
-    public int Read(byte address, Span<byte> buffer)
-    {
-        return Read(address, buffer, retryTransientFailure: false);
-    }
-
-    /// <summary>Reads into a caller-provided buffer and optionally retries once after a transient failure.</summary>
-    public int Read(byte address, Span<byte> buffer, bool retryTransientFailure)
-    {
-        ValidateI2cAddress(address);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(buffer.Length);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(buffer.Length, ushort.MaxValue);
-
-        lock (_sync)
-        {
-            EnsureOpen();
-            ExecuteI2cReadWithRetry(address, buffer, retryTransientFailure);
-            return buffer.Length;
-        }
-    }
-
-    private void ExecuteI2cReadWithRetry(byte address, Span<byte> buffer, bool retryTransientFailure)
-    {
-        if (!retryTransientFailure)
-        {
-            ReadI2cTransaction(address, buffer, repeatedStart: false);
-            return;
-        }
-
-        try
-        {
-            ReadI2cTransaction(address, buffer, repeatedStart: false);
-        }
-        catch (Exception exception) when (IsTransientI2cFailure(exception))
-        {
-            ResetI2cAfterFailedTransfer();
-            ReadI2cTransaction(address, buffer, repeatedStart: false);
         }
     }
 
@@ -93,7 +46,7 @@ public sealed partial class Ft260
         int readLength,
         bool repeatedStart)
     {
-        EnsureOpen();
+        _transport.EnsureOpen();
 
         byte[] readData = new byte[readLength];
         ReadI2cTransaction(address, readData, repeatedStart);
@@ -105,13 +58,13 @@ public sealed partial class Ft260
         Span<byte> destination,
         bool repeatedStart)
     {
-        EnsureOpen();
+        _transport.EnsureOpen();
 
         int readLength = destination.Length;
 
         DiscardPendingInputReports();
 
-        byte[] request = Tf260Reports.CreateI2cReadReport(
+        byte[] request = Ft260Reports.CreateI2cReadReport(
             address,
             repeatedStart ? Ft260I2cFlags.RepeatedStartAndStop : Ft260I2cFlags.StartAndStop,
             checked((ushort)readLength));
@@ -119,7 +72,7 @@ public sealed partial class Ft260
         if (!repeatedStart && PreTransferDelayMs > 0)
             Thread.Sleep(PreTransferDelayMs);
 
-        _stream!.Write(request, 0, 5);
+        _transport.Stream.Write(request, 0, 5);
 
         int bytesRead = 0;
 
@@ -128,7 +81,7 @@ public sealed partial class Ft260
             byte[] inputReport;
             try
             {
-                inputReport = _stream.Read();
+                inputReport = _transport.Stream.Read();
             }
             catch (TimeoutException ex)
             {
@@ -151,7 +104,7 @@ public sealed partial class Ft260
             byte[] payload;
             try
             {
-                payload = Tf260Reports.ParseI2cInputReport(inputReport, remainingLength);
+                payload = Ft260Reports.ParseI2cInputReport(inputReport, remainingLength);
             }
             catch (Ft260Exception exception)
             {

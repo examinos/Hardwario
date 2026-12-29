@@ -1,9 +1,10 @@
+using FT260.Interfaces;
 using FT260.Reports;
 using FT260.Types;
 
 namespace FT260;
 
-public sealed partial class Ft260
+public sealed partial class Ft260I2c
 {
     /// <summary>Sends a raw C2 or D0-DE I2C output report.</summary>
     /// <remarks>Using this method bypasses high-level transaction sequencing and I2C completion/status checks.</remarks>
@@ -11,37 +12,26 @@ public sealed partial class Ft260
     {
         try
         {
-            Tf260Reports.ValidateI2cOutputReport(report.ToArray());
+            Ft260Reports.ValidateI2cOutputReport(report.ToArray());
         }
         catch (Ft260Exception exception)
         {
             throw new ArgumentException(exception.Message, nameof(report), exception);
         }
 
-        lock (_sync)
+        lock (_transport.Sync)
         {
-            EnsureOpen();
             byte[] copy = report.ToArray();
-            _stream!.Write(copy, 0, copy.Length);
+            _transport.Stream.Write(copy, 0, copy.Length);
         }
     }
 
     /// <summary>Writes a payload to a 7-bit I2C address.</summary>
-    public void Write(
-        byte address,
-        ReadOnlySpan<byte> data)
-    {
-        Write(address, data, retryTransientFailure: false);
-    }
-
-    /// <summary>
-    /// Writes data and optionally retries once after a timeout or arbitration loss.
-    /// Enable retry only when repeating the complete operation is safe for the target device.
-    /// </summary>
+    /// <param name="channel">Optional mux channel selected atomically with the transfer.</param>
     public void Write(
         byte address,
         ReadOnlySpan<byte> data,
-        bool retryTransientFailure)
+        Ft260I2cChannel? channel = null)
     {
         ValidateI2cAddress(address);
         if (data.Length == 0)
@@ -49,50 +39,25 @@ public sealed partial class Ft260
                 "Write vyžaduje alespoň jeden byte.",
                 nameof(data));
 
-        if (!retryTransientFailure)
-        {
-            lock (_sync)
-                WriteI2cTransaction(address, data);
-            return;
-        }
-
         byte[] writeDataCopy = data.ToArray();
-        lock (_sync)
-            ExecuteI2cWithRetry(() => WriteI2cTransaction(address, writeDataCopy));
+        lock (_transport.Sync)
+        {
+            _transport.EnsureOpen();
+            SelectChannelIfRequested(channel);
+
+            WriteI2cTransaction(address, writeDataCopy);
+        }
     }
 
     /// <summary>
-    /// Typická I2C register transakce:
-    ///
-    /// START
-    /// address + W
-    /// writeData
-    /// REPEATED START
-    /// address + R
-    /// readData
-    /// STOP
+    /// Performs a combined write/read transaction using a repeated START.
     /// </summary>
-    public byte[] WriteRead(
-        byte address,
-        ReadOnlySpan<byte> writeData,
-        int readLength)
-    {
-        return WriteRead(
-            address,
-            writeData,
-            readLength,
-            retryTransientFailure: false);
-    }
-
-    /// <summary>
-    /// Performs a combined write/read transaction and optionally retries the complete transaction once.
-    /// Enable retry only when repeating both the write and read is safe for the target device.
-    /// </summary>
+    /// <param name="channel">Optional mux channel selected atomically with the transfer.</param>
     public byte[] WriteRead(
         byte address,
         ReadOnlySpan<byte> writeData,
         int readLength,
-        bool retryTransientFailure)
+        Ft260I2cChannel? channel = null)
     {
         ValidateI2cAddress(address);
         if (writeData.Length == 0)
@@ -103,29 +68,14 @@ public sealed partial class Ft260
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(readLength);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(readLength, ushort.MaxValue);
 
-        if (!retryTransientFailure)
-        {
-            lock (_sync)
-            {
-                WriteI2cTransactionWithoutStop(address, writeData);
-                return ReadI2cTransaction(
-                    address,
-                    readLength,
-                    repeatedStart: true);
-            }
-        }
-
         byte[] writeDataCopy = writeData.ToArray();
-        lock (_sync)
+        lock (_transport.Sync)
         {
-            return ExecuteI2cWithRetry(() =>
-            {
-                WriteI2cTransactionWithoutStop(address, writeDataCopy);
-                return ReadI2cTransaction(
-                    address,
-                    readLength,
-                    repeatedStart: true);
-            });
+            _transport.EnsureOpen();
+            SelectChannelIfRequested(channel);
+
+            WriteI2cTransactionWithoutStop(address, writeDataCopy);
+            return ReadI2cTransaction(address, readLength, repeatedStart: true);
         }
     }
 
@@ -138,7 +88,7 @@ public sealed partial class Ft260
         while (dataOffset < data.Length)
         {
             int chunkLength = Math.Min(
-                Tf260Reports.MaximumI2cDataLength,
+                Ft260Reports.MaximumI2cDataLength,
                 data.Length - dataOffset);
 
             bool isFirstChunk = dataOffset == 0;
@@ -162,7 +112,7 @@ public sealed partial class Ft260
         while (dataOffset < data.Length)
         {
             int chunkLength = Math.Min(
-                Tf260Reports.MaximumI2cDataLength,
+                Ft260Reports.MaximumI2cDataLength,
                 data.Length - dataOffset);
 
             Ft260I2cFlags transferCondition = dataOffset == 0
@@ -183,9 +133,9 @@ public sealed partial class Ft260
         ReadOnlySpan<byte> writePayload,
         Ft260I2cFlags transferCondition)
     {
-        EnsureOpen();
+        _transport.EnsureOpen();
 
-        byte[] report = Tf260Reports.CreateI2cWriteReport(
+        byte[] report = Ft260Reports.CreateI2cWriteReport(
             address,
             transferCondition,
             writePayload);
@@ -193,7 +143,7 @@ public sealed partial class Ft260
         if (PreTransferDelayMs > 0)
             Thread.Sleep(PreTransferDelayMs);
 
-        _stream!.Write(report, 0, writePayload.Length + 4);
+        _transport.Stream.Write(report, 0, writePayload.Length + 4);
         WaitForI2cIdle(expectBusBusy: (transferCondition & Ft260I2cFlags.Stop) == 0);
     }
 }

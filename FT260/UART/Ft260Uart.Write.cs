@@ -10,7 +10,7 @@ public sealed partial class Ft260Uart
     {
         try
         {
-            _ = Tf260Reports.ParseUartInputReport(report.ToArray());
+            Ft260Reports.ValidateUartOutputReport(report.ToArray());
         }
         catch (Ft260Exception exception)
         {
@@ -20,11 +20,8 @@ public sealed partial class Ft260Uart
         lock (_writeSync)
         {
             HidStream stream;
-            lock (_sync)
-            {
-                EnsureUartOpen();
-                stream = _stream!;
-            }
+            lock (_transport.Sync)
+                stream = _transport.Stream;
 
             byte[] copy = report.ToArray();
             stream.Write(copy, 0, copy.Length);
@@ -40,17 +37,14 @@ public sealed partial class Ft260Uart
         lock (_writeSync)
         {
             HidStream stream;
-            lock (_sync)
-            {
-                EnsureUartOpen();
-                stream = _stream!;
-            }
+            lock (_transport.Sync)
+                stream = _transport.Stream;
 
             int dataOffset = 0;
             while (dataOffset < data.Length)
             {
                 int chunkLength = Math.Min(MaximumPayloadLength, data.Length - dataOffset);
-                byte[] report = Tf260Reports.CreateUartWriteReport(data.Slice(dataOffset, chunkLength));
+                byte[] report = Ft260Reports.CreateUartWriteReport(data.Slice(dataOffset, chunkLength));
                 stream.Write(report, 0, report.Length);
                 dataOffset += chunkLength;
             }
@@ -61,11 +55,8 @@ public sealed partial class Ft260Uart
     public void SetUartBreaking(bool breaking)
     {
         lock (_writeSync)
-        lock (_sync)
-        {
-            EnsureUartOpen();
-            SetFeature(Tf260Reports.CreateSetUartBreakingReport(breaking));
-        }
+        lock (_transport.Sync)
+            _transport.SetFeature(Ft260Reports.CreateSetUartBreakingReport(breaking));
     }
 
 }

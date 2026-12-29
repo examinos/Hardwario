@@ -12,14 +12,11 @@ public sealed partial class Ft260Uart
         lock (_readSync)
         {
             HidStream stream;
-            lock (_sync)
-            {
-                EnsureUartOpen();
-                stream = _stream!;
-            }
+            lock (_transport.Sync)
+                stream = _transport.Stream;
 
             byte[] report = stream.Read();
-            if (report.Length == 0 || !Tf260Reports.IsKnownReportId(report[0]))
+            if (report.Length == 0 || !Ft260Reports.IsKnownReportId(report[0]))
                 throw new Ft260Exception("The FT260 returned an unknown or empty HID report.");
             return report;
         }
@@ -32,7 +29,7 @@ public sealed partial class Ft260Uart
     /// <param name="buffer">Destination for received bytes; an empty buffer returns zero.</param>
     /// <returns>The number of bytes copied.</returns>
     /// <exception cref="InvalidOperationException">The UART interface is not open.</exception>
-    /// <exception cref="TimeoutException">No UART report arrives before <see cref="TimeoutMs"/>.</exception>
+    /// <exception cref="TimeoutException">No UART report arrives before <see cref="Ft260.TimeoutMs"/>.</exception>
     /// <exception cref="Ft260Exception">The FT260 returns a malformed UART report.</exception>
     /// <exception cref="IOException">The HID transport fails while receiving.</exception>
     public int Read(Span<byte> buffer)
@@ -43,11 +40,8 @@ public sealed partial class Ft260Uart
         lock (_readSync)
         {
             HidStream stream;
-            lock (_sync)
-            {
-                EnsureUartOpen();
-                stream = _stream!;
-            }
+            lock (_transport.Sync)
+                stream = _transport.Stream;
 
             if (_bufferedReadOffset >= _bufferedReadData.Length)
                 ReadNextDataReport(stream);
@@ -62,7 +56,7 @@ public sealed partial class Ft260Uart
     /// <summary>Reads the remaining payload from the current UART report, waiting for a report if needed.</summary>
     /// <returns>The remaining bytes in the report, up to 60 bytes.</returns>
     /// <exception cref="InvalidOperationException">The UART interface is not open.</exception>
-    /// <exception cref="TimeoutException">No UART report arrives before <see cref="TimeoutMs"/>.</exception>
+    /// <exception cref="TimeoutException">No UART report arrives before <see cref="Ft260.TimeoutMs"/>.</exception>
     /// <exception cref="Ft260Exception">The FT260 returns a malformed UART report.</exception>
     /// <exception cref="IOException">The HID transport fails while receiving.</exception>
     public byte[] Read()
@@ -70,11 +64,8 @@ public sealed partial class Ft260Uart
         lock (_readSync)
         {
             HidStream stream;
-            lock (_sync)
-            {
-                EnsureUartOpen();
-                stream = _stream!;
-            }
+            lock (_transport.Sync)
+                stream = _transport.Stream;
 
             if (_bufferedReadOffset >= _bufferedReadData.Length)
                 ReadNextDataReport(stream);
@@ -94,7 +85,7 @@ public sealed partial class Ft260Uart
             {
                 try
                 {
-                    _pendingInterruptReports.Enqueue(Tf260Reports.ParseUartInterruptStatus(inputReport));
+                    _pendingInterruptReports.Enqueue(Ft260Reports.ParseUartInterruptStatus(inputReport));
                 }
                 catch (Ft260Exception exception)
                 {
@@ -112,7 +103,7 @@ public sealed partial class Ft260Uart
 
             try
             {
-                _bufferedReadData = Tf260Reports.ParseUartInputReport(inputReport);
+                _bufferedReadData = Ft260Reports.ParseUartInputReport(inputReport);
             }
             catch (Ft260Exception exception)
             {

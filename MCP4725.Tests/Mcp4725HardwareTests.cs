@@ -17,10 +17,10 @@ public sealed class Mcp4725HardwareTests
     public void RespondsAndReturnsDacRegister()
     {
         using Ft260 bridge = OpenBridge();
-        bridge.SelectChannel(Ft260I2cChannel.Channel0);
+        bridge.I2c.SelectChannel(Ft260I2cChannel.Channel0);
 
-        byte address = Mcp4725.FindMcp4725Address(bridge);
-        var dac = new Mcp4725(bridge, address, ReferenceVoltageMillivolts);
+        byte address = Mcp4725.FindMcp4725Address(bridge.I2c);
+        var dac = new Mcp4725(bridge.I2c, address, ReferenceVoltageMillivolts);
         Mcp4725State state = dac.ReadState();
 
         Assert.IsTrue(state.IsReady, "MCP4725 is not ready.");
@@ -32,10 +32,10 @@ public sealed class Mcp4725HardwareTests
     public void WriteChangesAndRestoresOriginalDacCode()
     {
         using Ft260 bridge = OpenBridge();
-        bridge.SelectChannel(Ft260I2cChannel.Channel0);
+        bridge.I2c.SelectChannel(Ft260I2cChannel.Channel0);
 
-        byte address = Mcp4725.FindMcp4725Address(bridge);
-        var dac = new Mcp4725(bridge, address, ReferenceVoltageMillivolts);
+        byte address = Mcp4725.FindMcp4725Address(bridge.I2c);
+        var dac = new Mcp4725(bridge.I2c, address, ReferenceVoltageMillivolts);
         ushort originalCode = dac.GetDacCode();
         ushort testCode = originalCode == Mcp4725.MaximumDacCode
             ? (ushort)(Mcp4725.MaximumDacCode - 1)

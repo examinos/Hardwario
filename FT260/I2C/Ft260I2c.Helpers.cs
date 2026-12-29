@@ -5,7 +5,7 @@ using FT260.Types;
 
 namespace FT260;
 
-public sealed partial class Ft260
+public sealed partial class Ft260I2c
 {
     private static Ft260I2cFlags GetI2cWriteCondition(bool start, bool stop)
     {
@@ -20,10 +20,10 @@ public sealed partial class Ft260
 
     private void DiscardPendingInputReports()
     {
-        EnsureOpen();
+        _transport.EnsureOpen();
 
-        int originalReadTimeout = _stream!.ReadTimeout;
-        _stream.ReadTimeout = 1;
+        int originalReadTimeout = _transport.Stream.ReadTimeout;
+        _transport.Stream.ReadTimeout = 1;
 
         try
         {
@@ -31,7 +31,7 @@ public sealed partial class Ft260
             {
                 try
                 {
-                    _stream.Read();
+                    _transport.Stream.Read();
                 }
                 catch (TimeoutException)
                 {
@@ -41,7 +41,7 @@ public sealed partial class Ft260
         }
         finally
         {
-            _stream.ReadTimeout = originalReadTimeout;
+            _transport.Stream.ReadTimeout = originalReadTimeout;
         }
     }
 
@@ -51,40 +51,9 @@ public sealed partial class Ft260
         return new Ft260Exception($"Neplatný FT260 I2C input report: {message}");
     }
 
-    private T ExecuteI2cWithRetry<T>(Func<T> operation)
-    {
-        try
-        {
-            return operation();
-        }
-        catch (Exception exception) when (IsTransientI2cFailure(exception))
-        {
-            ResetI2cAfterFailedTransfer();
-            return operation();
-        }
-    }
-
-    private void ExecuteI2cWithRetry(Action operation)
-    {
-        ExecuteI2cWithRetry(() =>
-        {
-            operation();
-            return true;
-        });
-    }
-
-    private static bool IsTransientI2cFailure(Exception exception)
-    {
-        return exception is TimeoutException ||
-            exception is Ft260I2cException
-            {
-                Status.ArbitrationLost: true
-            };
-    }
-
     private void CheckI2cTransferTimeout(Stopwatch stopwatch)
     {
-        if (stopwatch.ElapsedMilliseconds > TimeoutMs)
+        if (stopwatch.ElapsedMilliseconds > _transport.TimeoutMs)
         {
             ResetI2cAfterFailedTransfer();
             throw new TimeoutException(
@@ -117,25 +86,4 @@ public sealed partial class Ft260
         ArgumentOutOfRangeException.ThrowIfGreaterThan(address, (byte)0x7f);
     }
 
-    private static HidDevice FindI2cDevice(
-        int vendorId,
-        int productId)
-    {
-        HidDevice[] devices = DeviceList.Local
-            .GetHidDevices(vendorId, productId)
-            .ToArray();
-
-        if (devices.Length == 0)
-        {
-            throw new InvalidOperationException(
-                $"FT260 {vendorId:X4}:{productId:X4} nebyl nalezen.");
-        }
-
-        return devices
-            .OrderByDescending(device =>
-                device.DevicePath.Contains(
-                    "mi_00",
-                    StringComparison.OrdinalIgnoreCase))
-            .First();
-    }
 }

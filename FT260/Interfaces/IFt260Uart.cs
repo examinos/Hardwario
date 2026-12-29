@@ -2,20 +2,11 @@ using FT260.Types;
 
 namespace FT260.Interfaces;
 
-/// <summary>UART transport for an FT260 device.</summary>
-public interface IFt260Uart : IDisposable
+/// <summary>UART operations for an open FT260 device.</summary>
+public interface IFt260Uart
 {
-    /// <summary>Read/write timeout in milliseconds.</summary>
-    int TimeoutMs { get; set; }
-
-    /// <summary>The UART settings to apply on open, or most recently applied successfully.</summary>
+    /// <summary>The UART settings applied when the device was opened, or most recently applied successfully.</summary>
     Ft260UartConfiguration Configuration { get; }
-
-    /// <summary>Opens the UART HID interface and applies the configured UART format.</summary>
-    void Open();
-
-    /// <summary>Closes the UART HID interface.</summary>
-    void Close();
 
     /// <summary>Applies UART baud, frame format, and flow-control settings.</summary>
     void Configure(Ft260UartConfiguration configuration);

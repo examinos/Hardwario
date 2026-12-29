@@ -24,7 +24,8 @@ public sealed class Ina219
     private const double BusVoltageVoltsPerBit = 0.004;
     private const double CalibrationNumerator = 0.04096;
 
-    private readonly IFt260I2c _bridge;
+    private readonly IFt260I2c _i2c;
+    private readonly Ft260I2cChannel? _i2cChannel;
     private Ina219BusVoltageRange _busVoltageRange = Ina219BusVoltageRange.Volts32;
     private Ina219ShuntPgaRange _shuntPgaRange = Ina219ShuntPgaRange.Millivolts320;
     private Ina219AdcMode _busAdcMode = Ina219AdcMode.Bits12;
@@ -34,13 +35,17 @@ public sealed class Ina219
     private ushort? _calibrationValue;
 
     /// <summary>Creates a driver for an INA219 at a 7-bit I2C address.</summary>
-    public Ina219(IFt260I2c bridge, byte address = DefaultAddress)
+    public Ina219(
+        IFt260I2c i2c,
+        byte address = DefaultAddress,
+        Ft260I2cChannel? i2cChannel = null)
     {
-        _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
+        _i2c = i2c ?? throw new ArgumentNullException(nameof(i2c));
         if (address is < MinimumAddress or > MaximumAddress)
             throw new ArgumentOutOfRangeException(nameof(address), "INA219 address must be in the range 0x40-0x4F.");
 
         Address = address;
+        _i2cChannel = i2cChannel;
     }
 
     /// <summary>The device's 7-bit I2C address.</summary>
@@ -590,8 +595,7 @@ public sealed class Ina219
     {
         try
         {
-            byte[] response = _bridge.WriteRead(Address, [(byte)register], 2);
-            return (ushort)((response[0] << 8) | response[1]);
+            return _i2c.ReadRegister16(_i2cChannel, Address, (byte)register);
         }
         catch (Exception exception) when (exception is IOException or InvalidOperationException or TimeoutException or Ft260Exception)
         {
@@ -603,7 +607,7 @@ public sealed class Ina219
     {
         try
         {
-            _bridge.Write(Address, [(byte)register, (byte)(value >> 8), (byte)value]);
+            _i2c.WriteRegister16(_i2cChannel, Address, (byte)register, value);
         }
         catch (Exception exception) when (exception is IOException or InvalidOperationException or TimeoutException or Ft260Exception)
         {

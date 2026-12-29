@@ -1,6 +1,6 @@
 using FT260;
-using FT260.Interfaces;
 using FT260.Types;
+
 using INA219;
 
 namespace INA219.Tests;
@@ -162,77 +162,5 @@ public sealed class Ina219BehaviorTests
         Assert.AreEqual((byte)0x40, new Ina219(transport).Address);
         Assert.AreEqual((byte)0x4F, new Ina219(transport, 0x4F).Address);
         Assert.Throws<ArgumentOutOfRangeException>(() => new Ina219(transport, 0x50));
-    }
-}
-
-internal sealed class FakeI2cTransport : IFt260I2c
-{
-    private readonly object _sync = new();
-
-    public List<(byte Address, byte[] Data)> Writes { get; } = [];
-    public List<byte> ReadAddresses { get; } = [];
-    public List<byte[]> RegisterSelectors { get; } = [];
-    public List<Ft260I2cChannel> SelectedChannels { get; } = [];
-    public Queue<byte[]> ReadResults { get; } = new();
-
-    public void ResetI2c() { }
-
-    public void SetI2cClock(int clockKhz) { }
-
-    public Ft260I2cStatus GetI2cStatus() => throw new NotSupportedException();
-
-    public byte[] ReadRawReport() => throw new NotSupportedException();
-
-    public void WriteRawReport(ReadOnlySpan<byte> report) => throw new NotSupportedException();
-
-    public void SelectChannel(Ft260I2cChannel channel)
-    {
-        lock (_sync)
-            SelectedChannels.Add(channel);
-    }
-
-    public void WriteOnChannel(Ft260I2cChannel? channel, byte address, ReadOnlySpan<byte> data)
-    {
-        lock (_sync)
-        {
-            if (channel is { } selectedChannel)
-                SelectedChannels.Add(selectedChannel);
-            Writes.Add((address, data.ToArray()));
-        }
-    }
-
-    public byte[] WriteReadOnChannel(
-        Ft260I2cChannel? channel,
-        byte address,
-        ReadOnlySpan<byte> writeData,
-        int readLength)
-    {
-        lock (_sync)
-        {
-            if (channel is { } selectedChannel)
-                SelectedChannels.Add(selectedChannel);
-            return ReadWriteCore(address, writeData);
-        }
-    }
-
-    public byte[] Read(byte address, int length) => throw new NotSupportedException();
-
-    public void Write(byte address, ReadOnlySpan<byte> data)
-    {
-        lock (_sync)
-            Writes.Add((address, data.ToArray()));
-    }
-
-    public byte[] WriteRead(byte address, ReadOnlySpan<byte> writeData, int readLength)
-    {
-        lock (_sync)
-            return ReadWriteCore(address, writeData);
-    }
-
-    private byte[] ReadWriteCore(byte address, ReadOnlySpan<byte> writeData)
-    {
-        ReadAddresses.Add(address);
-        RegisterSelectors.Add(writeData.ToArray());
-        return ReadResults.Dequeue();
     }
 }

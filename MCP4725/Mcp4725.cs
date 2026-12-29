@@ -17,19 +17,25 @@ public sealed class Mcp4725
     private const byte WriteDacAndEepromCommand = 0x60;
     private const int DacCodeCount = 4096;
 
-    private readonly IFt260I2c _bridge;
+    private readonly IFt260I2c _i2c;
+    private readonly Ft260I2cChannel? _i2cChannel;
     private readonly int _referenceVoltageMillivolts;
 
     /// <summary>Creates a driver using the supplied transport and configured reference voltage.</summary>
-    public Mcp4725(IFt260I2c bridge, byte address, int referenceVoltageMillivolts)
+    public Mcp4725(
+        IFt260I2c i2c,
+        byte address,
+        int referenceVoltageMillivolts,
+        Ft260I2cChannel? i2cChannel = null)
     {
-        _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
+        _i2c = i2c ?? throw new ArgumentNullException(nameof(i2c));
 
         if (address is < MinimumAddress or > MaximumAddress)
             throw new ArgumentOutOfRangeException(nameof(address), "MCP4725 address must be in the range 0x60-0x67.");
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(referenceVoltageMillivolts);
 
         Address = address;
+        _i2cChannel = i2cChannel;
         _referenceVoltageMillivolts = referenceVoltageMillivolts;
     }
 
@@ -95,7 +101,7 @@ public sealed class Mcp4725
     /// <summary>Reads the current volatile DAC code, output mode, and device status.</summary>
     public Mcp4725State ReadState()
     {
-        byte[] report = _bridge.Read(Address, 3);
+        byte[] report = _i2c.Read(Address, 3, _i2cChannel);
 
         return new Mcp4725State(
             (ushort)((report[1] << 4) | (report[2] >> 4)),
@@ -117,7 +123,7 @@ public sealed class Mcp4725
     /// <summary>Reads the code and output mode saved in EEPROM.</summary>
     public Mcp4725EepromState ReadEepromState()
     {
-        byte[] report = _bridge.Read(Address, 5);
+        byte[] report = _i2c.Read(Address, 5, _i2cChannel);
         ValidateReadyStatus(report[0]);
 
         return new Mcp4725EepromState(
@@ -128,9 +134,10 @@ public sealed class Mcp4725
     private void WriteDac(byte command, ushort dacCode, Mcp4725PowerDownMode powerDownMode)
     {
         byte commandWithMode = (byte)(command | ((byte)powerDownMode << 1));
-        _bridge.Write(
+        _i2c.Write(
             Address,
-            [commandWithMode, (byte)(dacCode >> 4), (byte)((dacCode & 0x0F) << 4)]);
+            [commandWithMode, (byte)(dacCode >> 4), (byte)((dacCode & 0x0F) << 4)],
+            _i2cChannel);
     }
 
     private static void ValidateDacCode(ushort dacCode)

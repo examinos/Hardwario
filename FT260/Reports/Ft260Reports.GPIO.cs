@@ -1,8 +1,8 @@
-﻿using FT260.Types;
+﻿﻿using FT260.Types;
 
 namespace FT260.Reports
 {
-    public static partial class Tf260Reports
+    public static partial class Ft260Reports
     {
         /// <summary>Creates a B0 GPIO Write Request feature-output report (AN_394 section 4.7.1).</summary>
         public static byte[] CreateGpioWriteReport(Ft260GpioState state) =>
@@ -25,8 +25,8 @@ namespace FT260.Reports
         public static Ft260GpioState ParseGpioState(byte[] report) =>
             ValidateReport(report, 0xB0, 5)
                 ? new(
-                    (Ft260Gpio)(report[1] & 0x3F),
-                    (Ft260Gpio)(report[2] & 0x3F),
+                    (Ft260GpioPins)(report[1] & 0x3F),
+                    (Ft260GpioPins)(report[2] & 0x3F),
                     (Ft260GpioEx)report[3],
                     (Ft260GpioEx)report[4])
                 : throw InvalidReport("Invalid GPIO report.");

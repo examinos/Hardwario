@@ -4,16 +4,13 @@ using System.Diagnostics;
 
 namespace FT260;
 
-public sealed partial class Ft260
+public sealed partial class Ft260I2c
 {
     /// <summary>Resets the I2C controller using the A1 I2C reset request.</summary>
     public void ResetI2c()
     {
-        lock (_sync)
-        {
-            EnsureOpen();
-            SetFeature(Tf260Reports.CreateI2cResetReport());
-        }
+        lock (_transport.Sync)
+            _transport.SetFeature(Ft260Reports.CreateI2cResetReport());
     }
 
     /// <summary>Sets the I2C clock speed in kHz.</summary>
@@ -22,22 +19,18 @@ public sealed partial class Ft260
         ArgumentOutOfRangeException.ThrowIfLessThan(clockKhz, 60);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(clockKhz, 3400);
 
-        lock (_sync)
-        {
-            EnsureOpen();
-            SetFeature(Tf260Reports.CreateSetI2cClockSpeedReport((ushort)clockKhz));
-        }
+        lock (_transport.Sync)
+            _transport.SetFeature(Ft260Reports.CreateSetI2cClockSpeedReport((ushort)clockKhz));
     }
 
     /// <summary>Reads and decodes C0 I2C status.</summary>
     public Ft260I2cStatus GetI2cStatus()
     {
-        lock (_sync)
+        lock (_transport.Sync)
         {
-            EnsureOpen();
-            byte[] report = Tf260Reports.CreateI2cStatusReport();
-            GetFeature(report);
-            return Tf260Reports.ParseI2cStatus(report);
+            byte[] report = Ft260Reports.CreateI2cStatusReport();
+            _transport.GetFeature(report);
+            return Ft260Reports.ParseI2cStatus(report);
         }
     }
 

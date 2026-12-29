@@ -3,7 +3,7 @@ using FT260.Types;
 namespace FT260.Interfaces;
 
 /// <summary>System status and configuration operations for an FT260 device.</summary>
-public interface IFt260SystemStatus
+public interface IFt260System
 {
     /// <summary>Reads the A0 chip-version feature report.</summary>
     Ft260ChipVersion GetChipVersion();
@@ -48,12 +48,6 @@ public interface IFt260SystemStatus
 
     /// <summary>Sets the UART RI wake-up edge configuration.</summary>
     void SetUartRiWakeupConfig(Ft260UartRiWakeup config);
-
-    /// <summary>Resets the I2C controller.</summary>
-    void ResetI2c();
-
-    /// <summary>Sets the I2C clock speed in kHz.</summary>
-    void SetI2cClock(int clockKhz);
 
     /// <summary>Resets the UART controller.</summary>
     void ResetUart();

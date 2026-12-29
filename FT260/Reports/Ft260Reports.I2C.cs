@@ -1,8 +1,8 @@
-﻿using FT260.Types;
+﻿﻿using FT260.Types;
 
 namespace FT260.Reports
 {
-    public static partial class Tf260Reports
+    public static partial class Ft260Reports
     {
         public const int MaximumI2cDataLength = 60;
 

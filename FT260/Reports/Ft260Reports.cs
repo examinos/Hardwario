@@ -1,6 +1,6 @@
-﻿namespace FT260.Reports
+﻿﻿namespace FT260.Reports
 {
-    public static partial class Tf260Reports
+    public static partial class Ft260Reports
     {
         public const int HidReportSize = 64;
 

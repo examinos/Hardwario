@@ -8,36 +8,33 @@ public sealed partial class Ft260Uart
     /// <summary>Reads and decodes the A1 system-status feature report.</summary>
     public Ft260SystemStatus GetSystemStatus()
     {
-        lock (_sync)
+        lock (_transport.Sync)
         {
-            EnsureUartOpen();
-            byte[] report = Tf260Reports.CreateSystemStatusReport();
-            GetFeature(report);
-            return Tf260Reports.ParseSystemStatus(report);
+            byte[] report = Ft260Reports.CreateSystemStatusReport();
+            _transport.GetFeature(report);
+            return Ft260Reports.ParseSystemStatus(report);
         }
     }
 
     /// <summary>Reads and decodes the E0 UART settings feature report.</summary>
     public Ft260UartSettings GetUartSettings()
     {
-        lock (_sync)
+        lock (_transport.Sync)
         {
-            EnsureUartOpen();
-            byte[] report = Tf260Reports.CreateUartSettingsReport();
-            GetFeature(report);
-            return Tf260Reports.ParseUartSettings(report);
+            byte[] report = Ft260Reports.CreateUartSettingsReport();
+            _transport.GetFeature(report);
+            return Ft260Reports.ParseUartSettings(report);
         }
     }
 
     /// <summary>Reads and decodes the E2 DCD and ring-indicator feature report.</summary>
     public Ft260UartDcdRiStatus GetDcdRiStatus()
     {
-        lock (_sync)
+        lock (_transport.Sync)
         {
-            EnsureUartOpen();
-            byte[] report = Tf260Reports.CreateUartDcdRiStatusReport();
-            GetFeature(report);
-            return Tf260Reports.ParseUartDcdRiStatus(report);
+            byte[] report = Ft260Reports.CreateUartDcdRiStatusReport();
+            _transport.GetFeature(report);
+            return Ft260Reports.ParseUartDcdRiStatus(report);
         }
     }
 

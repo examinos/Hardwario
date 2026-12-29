@@ -1,7 +1,7 @@
 namespace FT260.Types;
 
 [Flags]
-public enum Ft260Gpio : byte
+public enum Ft260GpioPins : byte
 {
     None = 0,
     Gpio0 = 1 << 0,

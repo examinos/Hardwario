@@ -2,7 +2,7 @@ using FT260.Interfaces;
 
 namespace FT260;
 
-public sealed partial class Ft260
+public sealed partial class Ft260I2c
 {
     private const byte I2cMuxAddress = 0x70;
 
@@ -11,7 +11,7 @@ public sealed partial class Ft260
     /// <exception cref="ArgumentOutOfRangeException">The channel is not supported.</exception>
     public void SelectChannel(Ft260I2cChannel channel)
     {
-        lock (_sync)
+        lock (_transport.Sync)
             SelectChannelWithoutLock(channel);
     }
 
@@ -25,5 +25,11 @@ public sealed partial class Ft260
         };
 
         WriteI2cTransaction(I2cMuxAddress, [selection]);
+    }
+
+    private void SelectChannelIfRequested(Ft260I2cChannel? channel)
+    {
+        if (channel is { } selectedChannel)
+            SelectChannelWithoutLock(selectedChannel);
     }
 }

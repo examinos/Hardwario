@@ -1,8 +1,8 @@
-﻿using FT260.Types;
+﻿﻿using FT260.Types;
 
 namespace FT260.Reports
 {
-    public static partial class Tf260Reports
+    public static partial class Ft260Reports
     {
         /// <summary>Creates a feature-input buffer for A0 Chip Version (AN_394 section 4.4.1).</summary>
         public static byte[] CreateChipVersionReport() =>

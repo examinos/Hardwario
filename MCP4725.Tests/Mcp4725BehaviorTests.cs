@@ -1,6 +1,6 @@
 using FT260;
-using FT260.Interfaces;
 using FT260.Types;
+
 using MCP4725;
 
 namespace MCP4725.Tests;
@@ -140,70 +140,4 @@ public sealed class Mcp4725BehaviorTests
         Assert.AreEqual((byte)0x61, address);
         CollectionAssert.AreEqual(new byte[] { 0x60, 0x61 }, transport.ReadAddresses.ToArray());
     }
-}
-
-internal sealed class FakeI2cTransport : IFt260I2c
-{
-    private readonly object _sync = new();
-
-    public List<(byte Address, byte[] Data)> Writes { get; } = [];
-    public List<byte> ReadAddresses { get; } = [];
-    public List<int> ReadLengths { get; } = [];
-    public List<Ft260I2cChannel> SelectedChannels { get; } = [];
-    public Queue<byte[]> ReadResults { get; } = new();
-    public Queue<Exception> ReadFailures { get; } = new();
-
-    public void ResetI2c() { }
-
-    public void SetI2cClock(int clockKhz) { }
-
-    public Ft260I2cStatus GetI2cStatus() => throw new NotSupportedException();
-
-    public byte[] ReadRawReport() => throw new NotSupportedException();
-
-    public void WriteRawReport(ReadOnlySpan<byte> report) => throw new NotSupportedException();
-
-    public void SelectChannel(Ft260I2cChannel channel)
-    {
-        lock (_sync)
-            SelectedChannels.Add(channel);
-    }
-
-    public void WriteOnChannel(Ft260I2cChannel? channel, byte address, ReadOnlySpan<byte> data)
-    {
-        lock (_sync)
-        {
-            if (channel is { } selectedChannel)
-                SelectedChannels.Add(selectedChannel);
-            Writes.Add((address, data.ToArray()));
-        }
-    }
-
-    public byte[] WriteReadOnChannel(
-        Ft260I2cChannel? channel,
-        byte address,
-        ReadOnlySpan<byte> writeData,
-        int readLength) =>
-        throw new NotSupportedException();
-
-    public byte[] Read(byte address, int length)
-    {
-        lock (_sync)
-        {
-            ReadAddresses.Add(address);
-            ReadLengths.Add(length);
-            if (ReadFailures.TryDequeue(out Exception? failure))
-                throw failure;
-            return ReadResults.Dequeue();
-        }
-    }
-
-    public void Write(byte address, ReadOnlySpan<byte> data)
-    {
-        lock (_sync)
-            Writes.Add((address, data.ToArray()));
-    }
-
-    public byte[] WriteRead(byte address, ReadOnlySpan<byte> writeData, int readLength) =>
-        throw new NotSupportedException();
 }
