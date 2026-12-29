@@ -7,18 +7,6 @@ namespace FT260;
 
 public sealed partial class Ft260
 {
-    private void InitializeController()
-    {
-        GetChipVersion();
-
-        GetSystemStatus();
-
-        SetFeature(Tf260Reports.CreateSetSystemClockReport(Ft260SystemClock.Mhz24));
-        SetFeature(Tf260Reports.CreateSetI2cModeReport(true));
-        ResetI2c();
-        SetI2cClock(InitialI2cClockKhz);
-    }
-
     private static Ft260I2cFlags GetI2cWriteCondition(bool start, bool stop)
     {
         if (start && stop)
@@ -122,13 +110,6 @@ public sealed partial class Ft260
         {
             // Preserve the original transfer timeout when reset also times out.
         }
-    }
-
-    private void EnsureOpen()
-    {
-        if (_stream == null)
-            throw new InvalidOperationException(
-                "FT260 není otevřen.");
     }
 
     private static void ValidateI2cAddress(byte address)

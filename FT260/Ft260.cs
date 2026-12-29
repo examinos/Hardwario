@@ -24,6 +24,15 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c, IFt260SystemStatus, 
     private readonly HidDevice _device;
     private readonly object _sync = new();
 
+    private void EnsureOpen()
+    {
+        if (_stream == null)
+            throw new InvalidOperationException(
+                "FT260 není otevřen.");
+    }
+
+
+
     private void SetFeature(ReadOnlySpan<byte> report)
     {
         int length = _stream!.Device.GetMaxFeatureReportLength();
@@ -138,6 +147,20 @@ public sealed partial class Ft260 : IDisposable, IFt260I2c, IFt260SystemStatus, 
             }
         }
     }
+
+    private void InitializeController()
+    {
+        GetChipVersion();
+
+        GetSystemStatus();
+
+        SetFeature(Tf260Reports.CreateSetSystemClockReport(Ft260SystemClock.Mhz24));
+        SetFeature(Tf260Reports.CreateSetI2cModeReport(true));
+        ResetI2c();
+        SetI2cClock(InitialI2cClockKhz);
+    }
+
+
 
     public void Close()
     {
