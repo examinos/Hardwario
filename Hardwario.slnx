@@ -7,6 +7,8 @@
   <Project Path="INA219/INA219.csproj" />
   <Project Path="MCP4725.Tests/MCP4725.Tests.csproj" />
   <Project Path="MCP4725/MCP4725.csproj" />
+  <Project Path="MPL3115A2.Tests/MPL3115A2.Tests.csproj" />
+  <Project Path="MPL3115A2/MPL3115A2.csproj" />
   <Project Path="TMP112.Tests/TMP112.Tests.csproj" />
   <Project Path="TMP112/TMP112.csproj" />
 </Solution>
